@@ -1,0 +1,2384 @@
+import gsap from 'gsap';
+import type {
+  AskQueryResult,
+  Category,
+  Chapter,
+  ChapterModule,
+  DatasetBundle,
+  Day,
+  Fact,
+  IngestProgressStep,
+  MotionEvent,
+  PaletteTheme,
+  RawIngestFile,
+  StoryPlan,
+  Transaction,
+} from '../../contracts/index.js';
+import { formatMoneyMinor } from '../../contracts/index.js';
+import { answerQuestionDeterministically } from '../ask/index.js';
+import { createCoreChapterModule } from '../chapters/core/index.js';
+import type { ExtendedChapterContext } from '../chapters/core/pour-chapter.js';
+import { ExploreOverlay } from '../explore/explore-overlay.js';
+import { ReceiptsDrawer } from '../explore/receipts-drawer.js';
+import { ShareExporter, type ShareCardSize } from '../explore/share-exporter.js';
+import {
+  CATEGORY_COLORS,
+  EASE,
+  GRID_PRESETS,
+  InteractiveGrid,
+  RGB_PALETTE,
+  hexToRgb,
+} from '../grid/interactive-grid.js';
+import {
+  FileUploadInput,
+  fetchGoogleDriveInput,
+  processByoIngestion,
+  readBrowserFiles,
+} from '../ingest/index.js';
+import { AudioCueSlot } from './audio-cue.js';
+import {
+  MOTION_TOKENS,
+  Odometer,
+  PlayerTimelineController,
+  enterStageGroup,
+  exitStageGroup,
+  resolveCopyTemplate,
+} from './timeline-controller.js';
+
+export interface StoryPlayerData {
+  transactions: readonly Transaction[];
+  days: readonly Day[];
+  facts: readonly Fact[];
+  plan: StoryPlan;
+}
+
+export type CustomAskExecutor = (question: string) => Promise<AskQueryResult> | AskQueryResult;
+
+const DEFAULT_PALETTES: Record<string, PaletteTheme> = {
+  ink_solar: {
+    id: 'ink_solar',
+    name: 'GitHub Green',
+    bg: '#0D1117',
+    fg: '#E6EDF3',
+    accent: '#3FB950',
+    secondary: '#58A6FF',
+    muted: '#8B949E',
+    blocks: {
+      primary: { bg: '#3FB950', fg: '#0D1117' },
+      secondary: { bg: '#58A6FF', fg: '#0D1117' },
+      tertiary: { bg: '#F78166', fg: '#0D1117' },
+      quaternary: { bg: '#BC8CFF', fg: '#0D1117' },
+    },
+  },
+  solar_ember: {
+    id: 'solar_ember',
+    name: 'GitHub Coral',
+    bg: '#0D1117',
+    fg: '#E6EDF3',
+    accent: '#F78166',
+    secondary: '#3FB950',
+    muted: '#8B949E',
+    blocks: {
+      primary: { bg: '#3FB950', fg: '#0D1117' },
+      secondary: { bg: '#F78166', fg: '#0D1117' },
+      tertiary: { bg: '#58A6FF', fg: '#0D1117' },
+      quaternary: { bg: '#BC8CFF', fg: '#0D1117' },
+    },
+  },
+  ink_rose: {
+    id: 'ink_rose',
+    name: 'GitHub Blue',
+    bg: '#0D1117',
+    fg: '#E6EDF3',
+    accent: '#58A6FF',
+    secondary: '#3FB950',
+    muted: '#8B949E',
+    blocks: {
+      primary: { bg: '#58A6FF', fg: '#0D1117' },
+      secondary: { bg: '#3FB950', fg: '#0D1117' },
+      tertiary: { bg: '#79C0FF', fg: '#0D1117' },
+    },
+  },
+  paper_studio: {
+    id: 'paper_studio',
+    name: 'GitHub Primer Surface',
+    bg: '#0D1117',
+    fg: '#E6EDF3',
+    accent: '#E6EDF3',
+    secondary: '#F78166',
+    muted: '#8B949E',
+    blocks: {
+      primary: { bg: '#E6EDF3', fg: '#0D1117' },
+      secondary: { bg: '#F78166', fg: '#0D1117' },
+      tertiary: { bg: '#56D364', fg: '#0D1117' },
+    },
+  },
+};
+
+const ASK_SAMPLE_QUESTIONS = [
+  'How much did I spend on coffee in December?',
+  'What did Blue Bottle Coffee cost me?',
+  'How many takeaway orders?',
+  'Eating out on weekends',
+  'Biggest purchase?',
+  'Spending by time of day',
+];
+
+export class StoryPlayer {
+  public readonly rootEl: HTMLElement;
+  public data: StoryPlayerData;
+  public factMap: ReadonlyMap<string, Fact>;
+  public readonly audioCue: AudioCueSlot;
+  public readonly timeline: PlayerTimelineController;
+  public readonly grid: InteractiveGrid;
+  public readonly receiptsDrawer: ReceiptsDrawer;
+  public readonly exploreOverlay: ExploreOverlay;
+  public fileUploadInput!: FileUploadInput;
+
+  private stageWrapEl!: HTMLElement;
+  private stageEl!: HTMLElement;
+  private underLayerEl!: HTMLElement;
+  private overLayerEl!: HTMLElement;
+  private chromeLayerEl!: HTMLElement;
+  private startScreenEl!: HTMLElement;
+  private askLayerEl!: HTMLElement;
+  private chapterHostEl!: HTMLElement;
+
+  private stageScale = 0.5;
+  private viewportMode: 'desktop' | 'phone' = 'desktop';
+  private started = false;
+  private currentChapterIdx = -1;
+  private activeChapterModule: ChapterModule | null = null;
+  private mode: 'start' | 'story' | 'explore' | 'ask' = 'start';
+  private customAskExecutor: CustomAskExecutor | null = null;
+  private readonly customChapterRegistry = new Map<string, () => ChapterModule>();
+  public manualStepping = false;
+  public byoMode = false;
+  public byoLoaded = false;
+  private byoBusy = false;
+  private deepAgentAbortController: AbortController | null = null;
+  private byoElapsedTimer: ReturnType<typeof setInterval> | null = null;
+  private byoStartMs = 0;
+  private byoLastPct = 0;
+  private byoDeepAgentActive = false;
+
+  private lastFrameMs = 0;
+  private tickerBound: (() => void) | null = null;
+  private resizeBound: (() => void) | null = null;
+  private keydownBound: ((e: KeyboardEvent) => void) | null = null;
+
+  constructor(rootEl: HTMLElement, data: StoryPlayerData) {
+    this.rootEl = rootEl;
+    this.data = data;
+    this.factMap = new Map(data.facts.map((f) => [f.id, f]));
+    this.audioCue = new AudioCueSlot();
+
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    const isWebdriver = typeof navigator !== 'undefined' && Boolean(navigator.webdriver);
+    this.byoMode =
+      search.includes('byo=1') ||
+      (!search.includes('film=1') &&
+        !search.includes('chapter=') &&
+        !search.includes('legacy=1') &&
+        !isWebdriver);
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    this.timeline = new PlayerTimelineController({
+      reducedMotion: prefersReduced,
+      onSeek: (_sec, deltaSec) => {
+        if (deltaSec !== 0) {
+          this.grid.stepAndDraw(Math.abs(deltaSec));
+        } else {
+          this.grid.stepAndDraw(1 / 60);
+        }
+      },
+    });
+
+    this.injectStyles();
+    this.buildShellDom();
+
+    const canvas = this.stageEl.querySelector<HTMLCanvasElement>('#cv')!;
+    this.grid = new InteractiveGrid(canvas, data.days, data.transactions, {
+      categoryLabels: data.plan.category_labels,
+      isB2B: Boolean(data.plan.business_meta),
+      milestoneLabel: data.plan.business_meta?.milestone_singular ?? 'Payday',
+      currencySymbol: data.plan.business_meta?.currency_symbol ?? 'US$',
+    });
+    this.grid.reducedMotion = prefersReduced;
+
+    this.receiptsDrawer = new ReceiptsDrawer(this.rootEl, data.transactions, (type, val) =>
+      this.timeline.logEvent(type, val)
+    );
+    this.receiptsDrawer.reducedMotion = prefersReduced;
+    if (data.plan.business_meta?.currency_symbol) {
+      this.receiptsDrawer.currencySymbol = data.plan.business_meta.currency_symbol;
+    }
+
+    this.exploreOverlay = new ExploreOverlay(
+      this.underLayerEl,
+      this.overLayerEl,
+      this.chromeLayerEl,
+      this.grid,
+      {
+        onCloseExplore: () => this.closeExplore(),
+        onOpenReceipts: (title, ids) => this.openReceipts(title, ids),
+        onOpenAsk: (q) => this.openAsk(q),
+        onExportShareCard: (size) => this.exportShareCard(size),
+        onLogEvent: (type, val) => this.timeline.logEvent(type, val),
+        getStageScale: () => this.stageScale,
+        getStageElement: () => this.stageEl,
+      }
+    );
+    this.exploreOverlay.setDataset(
+      data.days,
+      data.transactions,
+      data.plan.category_labels,
+      Boolean(data.plan.business_meta),
+      data.plan.business_meta?.currency_symbol
+    );
+
+    this.buildAskOverlayDom();
+    this.bindEvents();
+    this.fitViewport();
+    this.grid.stepAndDraw(0);
+    this.playStartScreenIntro();
+  }
+
+  public registerChapterModule(key: string, factory: () => ChapterModule): void {
+    this.customChapterRegistry.set(key, factory);
+  }
+
+  public setCustomAskExecutor(executor: CustomAskExecutor): void {
+    this.customAskExecutor = executor;
+  }
+
+  public resolveCopy(template: string): string {
+    return resolveCopyTemplate(template, this.factMap);
+  }
+
+  public getFact(factId: string): Fact {
+    const f = this.factMap.get(factId);
+    if (!f) {
+      throw new Error(`Fact "${factId}" not found in StoryPlayer factMap`);
+    }
+    return f;
+  }
+
+  private injectStyles(): void {
+    if (document.getElementById('sam-2025-player-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'sam-2025-player-styles';
+    style.textContent = `
+      :root {
+        --ink: #0D1117;
+        --bone: #E6EDF3;
+        --paper: #161B22;
+        --gh-canvas: #0D1117;
+        --gh-inset: #010409;
+        --gh-subtle: #161B22;
+        --gh-overlay: #21262D;
+        --gh-border: #30363D;
+        --gh-border-muted: #21262D;
+        --gh-fg: #E6EDF3;
+        --gh-fg-muted: #8B949E;
+        --gh-fg-subtle: #6E7681;
+        --gh-green: #238636;
+        --gh-green-hover: #2EA043;
+        --gh-green-bright: #3FB950;
+        --gh-blue: #58A6FF;
+        --gh-blue-emphasis: #1F6FEB;
+        --gh-orange: #F78166;
+        --gh-red: #F85149;
+        --c1: #3FB950;
+        --c2: #58A6FF;
+        --c3: #2EA043;
+        --c4: #F78166;
+        --c5: #D29922;
+        --c6: #F85149;
+        --lav: #BC8CFF;
+        --mint: #56D364;
+        --blue: #79C0FF;
+        --ghost: #161B22;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { background: var(--gh-canvas); color: var(--gh-fg); overflow: hidden; width: 100vw; height: 100vh; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter Tight', 'Noto Sans', Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+      #app { width: 100vw; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: var(--gh-canvas); }
+      button, input { font: inherit; color: inherit; background: none; border: 0; }
+      button { cursor: pointer; }
+      .mono, .lab { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .lab { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500; line-height: 1.45; }
+
+      /* GitHub Global + Repository Header */
+      #bar { position: relative; z-index: 40; display: flex; flex-direction: column; width: 100%; background: var(--gh-inset); color: var(--gh-fg); border-bottom: 1px solid var(--gh-border); flex-shrink: 0; }
+      .gh-header-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 20px 8px; flex-wrap: nowrap; min-height: 48px; }
+      .gh-repo-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .gh-octocat { color: var(--gh-fg); flex-shrink: 0; display: inline-flex; align-items: center; }
+      .gh-breadcrumb { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+      .gh-breadcrumb-owner { color: var(--gh-fg-muted); font-weight: 400; }
+      .gh-breadcrumb-slash { color: var(--gh-fg-subtle); }
+      #bar-brand-title { font-weight: 600; font-size: 14px; color: var(--gh-fg); letter-spacing: -0.01em; }
+      #bar-brand-sub { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--gh-fg-muted); margin-left: 8px; white-space: nowrap; }
+      .gh-header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+      .gh-underline-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px; border-top: 1px solid rgba(48, 54, 61, 0.45); background: var(--gh-inset); overflow-x: auto; scrollbar-width: none; }
+      .gh-underline-nav::-webkit-scrollbar { display: none; }
+      .gh-nav-tabs { display: flex; align-items: center; gap: 4px; }
+      .gh-nav-tab { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px 9px; font-size: 13px; font-weight: 500; color: var(--gh-fg-muted); border-radius: 6px 6px 0 0; white-space: nowrap; flex-shrink: 0; transition: color 0.14s ease, background-color 0.14s ease; }
+      .gh-nav-tab:hover { color: var(--gh-fg); background: rgba(177, 186, 196, 0.08); }
+      .gh-nav-tab.is-active, .gh-nav-tab[aria-current="page"] { color: var(--gh-fg); font-weight: 600; }
+      .gh-nav-tab.is-active::after, .gh-nav-tab[aria-current="page"]::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--gh-orange); border-radius: 2px; }
+      .gh-nav-tab svg { color: var(--gh-fg-muted); flex-shrink: 0; }
+      .gh-nav-tab.is-active svg, .gh-nav-tab[aria-current="page"] svg { color: var(--gh-fg); }
+
+      /* Primer Buttons */
+      .btn, .gh-btn { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter Tight', sans-serif; font-size: 12px; font-weight: 500; line-height: 1.25; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--gh-border); background: var(--gh-overlay); color: var(--gh-fg); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; flex-shrink: 0; transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease; }
+      .btn:hover, .gh-btn:hover { background: #30363D; border-color: #8B949E; }
+      .btn:active, .gh-btn:active { transform: scale(0.97); }
+      .btn:disabled, .gh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .btn.primary, .gh-btn-primary { background: var(--gh-green); border-color: rgba(240, 246, 252, 0.1); color: #FFFFFF; font-weight: 600; }
+      .btn.primary:hover, .gh-btn-primary:hover { background: var(--gh-green-hover); border-color: rgba(240, 246, 252, 0.18); }
+      .gh-btn-subtle { background: transparent; border-color: transparent; color: var(--gh-fg-muted); }
+      .gh-btn-subtle:hover { background: rgba(177, 186, 196, 0.12); color: var(--gh-fg); border-color: transparent; }
+
+      /* FileUploadInput Component */
+      .gh-upload-box { display: flex; flex-direction: column; gap: 12px; }
+      .gh-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 26px 20px; border: 1.5px dashed var(--gh-border); border-radius: 6px; background: var(--gh-inset); color: var(--gh-fg); text-align: center; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
+      .gh-dropzone:hover, .gh-dropzone:focus-visible { border-color: var(--gh-blue); background: rgba(56, 139, 253, 0.06); outline: none; }
+      .gh-dropzone.is-dragover { border-color: var(--gh-green-bright); background: rgba(46, 160, 67, 0.12); }
+      .gh-dropzone.is-staged { border-style: solid; border-color: rgba(63, 185, 80, 0.55); background: rgba(46, 160, 67, 0.06); padding: 18px 20px; }
+      .gh-dropzone-icon { color: var(--gh-fg-muted); }
+      .gh-dropzone.is-staged .gh-dropzone-icon { color: var(--gh-green-bright); }
+      .gh-dropzone-title { font-size: 16px; font-weight: 600; color: var(--gh-fg); line-height: 1.3; }
+      .gh-dropzone-sub { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--gh-fg-muted); }
+      .gh-file-staged-list { border: 1px solid var(--gh-border); border-radius: 6px; background: var(--gh-subtle); overflow: hidden; }
+      .gh-file-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--gh-border); }
+      .gh-file-row-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+      .gh-file-icon { color: var(--gh-blue); flex-shrink: 0; }
+      .gh-file-row-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+      .gh-file-name { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; font-weight: 600; color: var(--gh-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .gh-file-meta { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: var(--gh-fg-muted); }
+      .gh-file-ready-label { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; font-weight: 600; color: var(--gh-green-bright); white-space: nowrap; flex-shrink: 0; }
+      .gh-file-actions { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: var(--gh-canvas); flex-wrap: wrap; }
+      .gh-flash { padding: 10px 14px; border-radius: 6px; font-size: 12.5px; line-height: 1.4; border: 1px solid var(--gh-border); }
+      .gh-flash-error { background: rgba(248, 81, 73, 0.12); border-color: rgba(248, 81, 73, 0.45); color: #FFA198; }
+
+      #chnav { display: none; border: 1px solid var(--gh-border); border-radius: 6px; overflow: hidden; flex-wrap: wrap; }
+      body.show-dev-bar #chnav { display: flex; }
+      #chnav button { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; padding: 5px 8px; color: var(--gh-fg-muted); background: var(--gh-subtle); }
+      #chnav button + button { border-left: 1px solid var(--gh-border); }
+      #chnav button[aria-current="true"] { background: var(--gh-blue-emphasis); color: #FFFFFF; }
+      .tog { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--gh-fg-muted); display: flex; gap: 6px; align-items: center; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+      .tog input { width: 14px; height: 14px; accent-color: var(--gh-blue); }
+
+      #stage-viewport { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--gh-canvas); }
+      #stagewrap { position: relative; margin: 0 auto; width: calc(1920px * var(--s, 0.5)); height: calc(1080px * var(--s, 0.5)); flex-shrink: 0; }
+      #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(var(--s, 0.5)); transform-origin: 0 0; background: var(--gh-canvas); color: var(--gh-fg); overflow: hidden; contain: strict; user-select: none; -webkit-user-select: none; }
+      .layer { position: absolute; inset: 0; }
+      #cv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      .ch { position: absolute; inset: 0; }
+      .ia { pointer-events: auto; }
+      .ch-header-stack { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; z-index: 6; pointer-events: none; }
+      .ch-header-stack > .lab, .ch-header-stack > .tx, .ch-header-stack > [data-testid='chapter-headline'], .ch-header-stack > [data-testid='chapter-body'] { position: relative !important; top: auto !important; left: auto !important; right: auto !important; margin: 0; pointer-events: auto; }
+      .blk { position: absolute; overflow: hidden; border-radius: 6px; }
+      .blk > .lab { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+      .blk:has(> .rc) > .lab:first-child:not([style*='right']):not([style*='display:flex']):not([style*='display: flex']), .blk:has(> .receipt-trigger) > .lab:first-child:not([style*='right']):not([style*='display:flex']):not([style*='display: flex']) { max-width: calc(100% - 132px); }
+      .blk > .lab[style*='display:flex'], .blk > .lab[style*='display: flex'] { max-width: none; gap: 8px; }
+      .blk > .lab > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .blk > .lab > button { flex-shrink: 0; white-space: nowrap; }
+      .blk[data-ax="b"] { transform-origin: 50% 100%; }
+      .blk[data-ax="t"] { transform-origin: 50% 0%; }
+      .blk[data-ax="l"] { transform-origin: 0% 50%; }
+      .blk[data-ax="r"] { transform-origin: 100% 50%; }
+      .num { font-weight: 300; letter-spacing: -0.045em; line-height: 1; white-space: nowrap; display: flex; align-items: flex-start; font-feature-settings: 'tnum'; font-variant-numeric: tabular-nums; }
+      .num sup { font-family: 'JetBrains Mono', monospace; font-size: clamp(11px, 0.12em, 26px); font-weight: 500; letter-spacing: 0.06em; line-height: 1; margin: 0.34em 0.16em 0 0; }
+      .num sup.aft { margin: 0.34em 0 0 0.14em; }
+      .odo { display: inline-flex; }
+      .odo .dg { display: inline-block; height: 1em; overflow: hidden; }
+      .odo .st { display: block; will-change: transform; }
+      .odo .st i { display: block; height: 1em; line-height: 1em; font-style: normal; text-align: center; }
+      .odo .sp { display: inline-block; height: 1em; line-height: 1em; }
+      .split .ln { display: block; white-space: normal; overflow: visible; }
+      .split .w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.04em 0.03em 0.16em; margin: -0.04em -0.03em -0.16em; }
+      .split .l { display: inline-block; will-change: transform; }
+      .chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid var(--gh-border); border-radius: 6px; background: var(--gh-subtle); font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.04em; font-weight: 500; color: var(--gh-fg); transition: border-color 0.14s ease, background-color 0.14s ease; }
+      .chip:hover { border-color: var(--gh-blue); background: var(--gh-overlay); }
+      .chip i { width: 10px; height: 10px; display: block; border-radius: 2px; }
+      .chip[aria-pressed="true"] { background: var(--gh-blue-emphasis); border-color: var(--gh-blue); color: #FFFFFF; }
+      #prog { position: absolute; left: 0; top: 0; right: 0; height: 4px; display: flex; gap: 4px; pointer-events: auto; }
+      #prog button { flex: 1; background: var(--gh-overlay); position: relative; overflow: hidden; height: 4px; border: 0; padding: 0; cursor: pointer; }
+      #prog button i { position: absolute; inset: 0; background: var(--gh-green-bright); transform-origin: 0 50%; transform: scaleX(0); }
+      #beatdot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--gh-green-bright); margin-right: 6px; }
+      #stage-hud-nav { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; background: rgba(22, 27, 34, 0.94); border: 1px solid var(--gh-border); border-radius: 6px; overflow: hidden; color: var(--gh-fg); pointer-events: auto; z-index: 55; }
+      #stage-hud-nav button { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.04em; padding: 7px 12px; color: var(--gh-fg); transition: background-color 0.15s, color 0.15s; white-space: nowrap; }
+      #stage-hud-nav button + button { border-left: 1px solid var(--gh-border); }
+      #stage-hud-nav button:hover { background: var(--gh-overlay); color: #FFFFFF; }
+      #stage-hud-nav button.hud-primary { background: var(--gh-green); color: #FFFFFF; font-weight: 600; }
+      #stage-hud-nav button.hud-primary:hover { background: var(--gh-green-hover); }
+      body.film { padding: 0; background: var(--gh-canvas); overflow: hidden; }
+      body.film #bar { display: none; }
+      body.film #stage-hud-nav { display: none !important; }
+      body.film #stagewrap { margin: 0; }
+      #stagewrap.native-phone { width: calc(390px * var(--s, 0.85)); height: calc(844px * var(--s, 0.85)); }
+      #stage.native-phone { width: 390px; height: 844px; }
+      #stage.native-phone #chrome > .lab { display: none; }
+      #stage.native-phone #stage-hud-nav { bottom: 10px; transform: translateX(-50%) scale(0.76); }
+      @media (max-width: 767px) {
+        .gh-header-top { padding: 8px 12px; gap: 8px; }
+        #bar-brand-sub { display: none; }
+        .gh-underline-nav { padding: 0 12px; }
+        #chnav { display: none; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  private buildShellDom(): void {
+    const yearStr =
+      this.factMap.get(this.data.plan.year_fact_id)?.formatted ?? String(this.data.plan.year);
+    const spendFact = this.factMap.get('total_spend_usd');
+    const txnsFact = this.factMap.get('total_transactions_count');
+    const byoAwaiting = this.byoMode && !this.byoLoaded;
+
+    const chButtonsHtml = this.data.plan.chapters
+      .map(
+        (ch, i) =>
+          `<button type="button" data-ch-index="${i}" data-testid="nav-chapter-${i}">${String(i + 1).padStart(2, '0')} ${this.escapeHtml((ch.params.kicker ?? ch.type).replace(/^\d+\s*(?:\/\s*\d+\s*)?·\s*/, ''))}</button>`
+      )
+      .join('');
+
+    const progSegmentsHtml = this.data.plan.chapters
+      .map(
+        (ch, i) =>
+          `<button type="button" data-prog-index="${i}" aria-label="Jump to ${this.escapeHtml(ch.id)}"><i></i></button>`
+      )
+      .join('');
+
+    const ghContribPalette = ['#161B22', '#0E4429', '#006D32', '#26A641', '#39D353'];
+    const startBgTilesHtml = Array.from({ length: 24 }, (_, idx) => {
+      const col = idx % 8;
+      const row = Math.floor(idx / 8);
+      const x = 96 + col * 232 + (row % 2 === 1 ? 36 : 0);
+      const y = 136 + row * 340 + ((col % 3) - 1) * 28;
+      const size = 24 + (idx % 4) * 10;
+      const color = ghContribPalette[(idx % 4) + 1]!;
+      const baseOp = (0.09 + (idx % 4) * 0.03).toFixed(2);
+      return `<div class="start-bg-tile" data-base-op="${baseOp}" style="position:absolute;left:${x}px;top:${y}px;width:${size}px;height:${size}px;border-radius:4px;background:${color};opacity:${baseOp};pointer-events:none;"></div>`;
+    }).join('');
+
+    const contribPreviewCellsHtml = Array.from({ length: 84 }, (_, idx) => {
+      const level = (idx * 7 + (idx % 5) * 3) % 5;
+      const fill = ghContribPalette[level]!;
+      return `<span style="display:block;width:13px;height:13px;border-radius:2px;background:${fill};border:1px solid rgba(255,255,255,0.04);"></span>`;
+    }).join('');
+
+    const isB2BOrInteractive = byoAwaiting || Boolean(this.data.plan.business_meta);
+    const heroTitleText = isB2BOrInteractive
+      ? 'Finance Story.'
+      : `Your ${this.escapeHtml(yearStr)}.`;
+    const openBtnText = isB2BOrInteractive
+      ? 'Open Finance Story'
+      : `Open your ${this.escapeHtml(yearStr)}`;
+
+    this.rootEl.innerHTML = `
+      <header id="bar" data-testid="player-top-bar">
+        <div class="gh-header-top">
+          <div class="gh-repo-id">
+            <span class="gh-octocat" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
+              </svg>
+            </span>
+            <div class="gh-breadcrumb">
+              <span class="gh-breadcrumb-owner">finance-story</span>
+              <span class="gh-breadcrumb-slash">/</span>
+              <b id="bar-brand-title">${
+                byoAwaiting
+                  ? 'ledger-workspace'
+                  : `${this.escapeHtml(this.data.plan.person_name)} · ${this.escapeHtml(yearStr)}`
+              }</b>
+              <span id="bar-brand-sub">Interactive summary · ledger analysis</span>
+            </div>
+          </div>
+          <div class="gh-header-actions">
+            <button type="button" class="btn" id="nav-prev-btn" data-testid="nav-prev-btn">← Prev</button>
+            <button type="button" class="btn" id="nav-pause-btn" data-testid="nav-pause-btn">❚❚ Pause</button>
+            <button type="button" class="btn" id="nav-next-btn" data-testid="nav-next-btn">Next →</button>
+            <button type="button" class="btn" id="nav-share-btn" data-testid="nav-share-btn">Share PNG</button>
+            <button type="button" class="btn primary" id="nav-data-btn" data-testid="nav-data-btn" title="Return to landing page to upload a new dataset">Upload Data</button>
+          </div>
+        </div>
+        <div class="gh-underline-nav">
+          <nav class="gh-nav-tabs" aria-label="Workspace navigation">
+            <button type="button" class="gh-nav-tab is-active" id="nav-tab-data" data-testid="nav-tab-data" aria-current="page">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z" />
+              </svg>
+              <span>Data</span>
+            </button>
+            <button type="button" class="gh-nav-tab" id="nav-tab-story" data-testid="nav-tab-story">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z" />
+              </svg>
+              <span>Story</span>
+            </button>
+            <button type="button" class="gh-nav-tab" id="nav-explore-btn" data-testid="nav-explore-btn">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M1.75 2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm7.25 3.25v6h1.5V6Zm-3.5 2.5V12h1.5V8.5Zm7-4.5v8h1.5V4Z" />
+              </svg>
+              <span>Explore [E]</span>
+            </button>
+            <button type="button" class="gh-nav-tab" id="nav-ask-btn" data-testid="nav-ask-btn">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z" />
+              </svg>
+              <span>Ask [A]</span>
+            </button>
+            <button type="button" class="gh-nav-tab" id="nav-receipts-btn" data-testid="nav-receipts-btn">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M1.75 2h12.5a.75.75 0 0 1 0 1.5H1.75a.75.75 0 0 1 0-1.5Zm0 5h12.5a.75.75 0 0 1 0 1.5H1.75a.75.75 0 0 1 0-1.5Zm0 5h8.5a.75.75 0 0 1 0 1.5h-8.5a.75.75 0 0 1 0-1.5Z" />
+              </svg>
+              <span>Receipts</span>
+            </button>
+          </nav>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <nav id="chnav" aria-label="Chapters">${chButtonsHtml}</nav>
+            <label class="tog">
+              <input type="checkbox" id="rmtog" data-testid="reduced-motion-toggle" ${this.timeline.isReducedMotion() ? 'checked' : ''} />
+              Reduced motion
+            </label>
+          </div>
+        </div>
+      </header>
+
+      <div id="stage-viewport">
+        <div id="stagewrap">
+          <div id="stage" data-testid="player-stage">
+            <div id="under" class="layer"></div>
+            <canvas id="cv" width="1920" height="1080"></canvas>
+            <div id="over" class="layer">
+              <div id="chapter-host" class="ch"></div>
+            </div>
+            <div id="chrome" class="layer" style="pointer-events:none">
+              <div id="prog" data-testid="story-progress-bar">${progSegmentsHtml}</div>
+              <div class="lab" id="chrome-brand-label" style="position:absolute;left:64px;top:24px;font-size:12px;color:#8B949E;">${
+                byoAwaiting
+                  ? 'Finance Story · Interactive Summary'
+                  : `${this.escapeHtml(this.data.plan.person_name)} · ${this.escapeHtml(yearStr)} · Finance Story`
+              }</div>
+              <div class="lab" id="chl" data-testid="chapter-indicator" style="position:absolute;right:64px;top:24px;font-size:12px;text-align:right;color:#E6EDF3;">START</div>
+              <div class="lab" style="position:absolute;right:64px;bottom:24px;font-size:11.5px;color:#8B949E;"><i id="beatdot"></i>120 BPM · BEAT <span id="beatn">000</span></div>
+              <div class="lab" style="position:absolute;left:64px;bottom:24px;font-size:11.5px;color:#8B949E;">← → chapters · space pause · E explore · A ask</div>
+              <div id="stage-hud-nav" data-testid="stage-hud-nav">
+                <button type="button" id="hud-prev-btn" data-testid="hud-prev-btn">← Prev</button>
+                <button type="button" id="hud-pause-btn" data-testid="hud-pause-btn" class="hud-primary">❚❚ Pause</button>
+                <button type="button" id="hud-next-btn" data-testid="hud-next-btn">Next →</button>
+                <button type="button" id="hud-explore-btn" data-testid="hud-explore-btn">Explore [E]</button>
+                <button type="button" id="hud-ask-btn" data-testid="hud-ask-btn">Ask [A]</button>
+                <button type="button" id="hud-receipts-btn" data-testid="hud-receipts-btn">Receipts</button>
+                <button type="button" id="hud-share-btn" data-testid="hud-share-btn">Share</button>
+                <button type="button" id="hud-data-btn" data-testid="hud-data-btn" title="Return to landing page to upload a new dataset">Upload Data</button>
+              </div>
+              <div id="fclick" style="position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;border:2px solid #58A6FF;border-radius:50%;opacity:0;pointer-events:none;z-index:60"></div>
+              <div id="fcur" data-testid="fake-cursor" style="position:absolute;left:0;top:0;pointer-events:none;opacity:0;z-index:65">
+                <svg width="34" height="40" viewBox="0 0 34 40"><path d="M4 3 L4 33 L12 25 L18 38 L24 35.5 L18 23 L29 23 Z" fill="#E6EDF3" stroke="#0D1117" stroke-width="2.4" stroke-linejoin="round" /></svg>
+              </div>
+            </div>
+
+            <!-- GitHub-style Repository Landing & File Upload Screen -->
+            <div id="start-screen" data-testid="start-screen" style="position:absolute;inset:0;background:#0D1117;color:#E6EDF3;z-index:60;display:flex;flex-direction:column;justify-content:space-between;padding:48px 80px;overflow:hidden;">
+              <div id="start-bg-grid" data-testid="start-bg-grid" style="position:absolute;inset:0;pointer-events:none;z-index:0;">${startBgTilesHtml}</div>
+
+              <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding-bottom:18px;border-bottom:1px solid #30363D;">
+                <span class="lab" id="start-top-left-label" style="color:#E6EDF3;font-size:13px;">${isB2BOrInteractive ? 'FINANCE STORY · INTERACTIVE SUMMARY' : `${this.escapeHtml(this.data.plan.person_name)} · FINANCIAL ARCHIVE`}</span>
+                <span class="lab" id="start-top-right-label" style="color:#8B949E;font-size:13px;">${byoAwaiting ? 'LEDGER ANALYSIS' : `${this.escapeHtml(txnsFact?.formatted ?? '1,000')} TRANSACTIONS · ${this.escapeHtml(yearStr)}`}</span>
+              </div>
+
+              <div style="position:relative;z-index:2;display:grid;grid-template-columns:1.22fr 0.78fr;gap:28px;align-items:start;margin:auto 0;">
+                <!-- Left Column: GitHub File Upload Box + README.md Card -->
+                <div style="display:flex;flex-direction:column;gap:22px;">
+                  <section style="background:#0D1117;border:1px solid #30363D;border-radius:6px;overflow:hidden;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:#161B22;border-bottom:1px solid #30363D;">
+                      <div style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:#E6EDF3;">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="#8B949E" aria-hidden="true">
+                          <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14ZM11.78 4.72a.749.749 0 1 1-1.06 1.06L8.75 3.811V9.5a.75.75 0 0 1-1.5 0V3.811L5.28 5.78a.749.749 0 1 1-1.06-1.06l3.25-3.25a.749.749 0 0 1 1.06 0l3.25 3.25Z" />
+                        </svg>
+                        <span>Add ledger files</span>
+                        <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:400;color:#8B949E;">· CSV (.csv) or Excel (.xlsx, .xls)</span>
+                      </div>
+                      <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#8B949E;">main</span>
+                    </div>
+                    <div id="byo-file-upload-host" data-testid="byo-file-upload-host" style="padding:18px;"></div>
+                  </section>
+
+                  <section id="start-hero-block" data-ax="b" style="background:#0D1117;border:1px solid #30363D;border-radius:6px;overflow:hidden;transform-origin:50% 100%;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 18px;background:#161B22;border-bottom:1px solid #30363D;">
+                      <div style="display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:12.5px;font-weight:600;color:#E6EDF3;">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="#8B949E" aria-hidden="true">
+                          <path d="M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z" />
+                        </svg>
+                        <span>README.md</span>
+                      </div>
+                      <span class="lab" id="start-hero-kicker" style="font-size:11.5px;color:#8B949E;">${isB2BOrInteractive ? 'EXECUTIVE INTELLIGENCE' : 'AN APP BUILT JUST FOR YOU'}</span>
+                    </div>
+                    <div style="padding:28px 32px;display:flex;flex-direction:column;gap:18px;">
+                      <h1 id="start-hero-title" style="font-size:92px;font-weight:600;letter-spacing:-0.04em;line-height:0.98;color:#E6EDF3;">${heroTitleText}</h1>
+                      <p id="start-hero-copy" style="font-size:20px;line-height:1.45;color:#8B949E;max-width:780px;">${
+                        byoAwaiting
+                          ? 'Turn financial ledgers, Excel workbooks, or Google Drive folders into an interactive financial summary.'
+                          : this.escapeHtml(this.resolveCopy(this.data.plan.one_line))
+                      }</p>
+                      <div style="padding-top:16px;border-top:1px solid #21262D;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+                        <div style="display:grid;grid-template-columns:repeat(28, 13px);gap:4px;">${contribPreviewCellsHtml}</div>
+                        <div style="display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#8B949E;white-space:nowrap;">
+                          <span>Less</span>
+                          <span style="width:11px;height:11px;border-radius:2px;background:#161B22;border:1px solid #30363D;display:inline-block;"></span>
+                          <span style="width:11px;height:11px;border-radius:2px;background:#0E4429;display:inline-block;"></span>
+                          <span style="width:11px;height:11px;border-radius:2px;background:#006D32;display:inline-block;"></span>
+                          <span style="width:11px;height:11px;border-radius:2px;background:#26A641;display:inline-block;"></span>
+                          <span style="width:11px;height:11px;border-radius:2px;background:#39D353;display:inline-block;"></span>
+                          <span>More</span>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                <!-- Right Column: GitHub About / Connect Source Sidebar -->
+                <aside id="start-cta-card" data-ax="b" style="background:#161B22;color:#E6EDF3;border:1px solid #30363D;border-radius:6px;padding:28px 30px;display:flex;flex-direction:column;justify-content:space-between;gap:20px;min-height:600px;box-sizing:border-box;transform-origin:50% 100%;">
+                  <div style="display:flex;flex-direction:column;gap:16px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #30363D;">
+                      <div class="lab" id="start-cta-kicker" style="font-size:12.5px;color:#E6EDF3;font-weight:600;">${byoAwaiting ? 'CONNECT DATA SOURCE' : 'READY TO PLAY · 120 BPM'}</div>
+                    </div>
+
+                    <div id="start-stat-box" style="display:${byoAwaiting ? 'none' : 'block'};padding:16px 18px;background:#0D1117;border:1px solid #30363D;border-radius:6px;">
+                      <div class="lab" id="start-stat-label" style="font-size:11.5px;color:#8B949E;">TOTAL OPERATING OUTFLOW</div>
+                      <div class="num" style="font-size:56px;margin-top:6px;color:#3FB950;"><sup id="start-stat-sup" style="color:#8B949E;">US</sup><span id="start-spend-val">${this.escapeHtml(spendFact?.formatted ?? '')}</span></div>
+                    </div>
+
+                    <!-- Data Input Section -->
+                    <div id="byo-studio-panel" data-testid="byo-studio-panel" style="display:flex;flex-direction:column;gap:14px;">
+                      <div style="display:flex;flex-direction:column;gap:6px;">
+                        <label for="byo-drive-input" style="font-size:13px;font-weight:600;color:#E6EDF3;">Import from Google Drive or Sheets</label>
+                        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch;">
+                          <input
+                            type="text"
+                            id="byo-drive-input"
+                            data-testid="byo-drive-input"
+                            autocomplete="off"
+                            placeholder="https://drive.google.com/..."
+                            style="width:100%;box-sizing:border-box;padding:10px 12px;background:#010409;color:#E6EDF3;border:1px solid #30363D;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12.5px;outline:none;"
+                          />
+                          <button
+                            type="button"
+                            id="byo-drive-fetch-btn"
+                            data-testid="byo-drive-fetch-btn"
+                            class="gh-btn"
+                            style="padding:0 16px;font-size:13px;"
+                          >
+                            Import
+                          </button>
+                        </div>
+                      </div>
+
+                      <label for="byo-deep-agent-toggle" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:6px;background:#0D1117;border:1px solid #30363D;cursor:pointer;user-select:none;">
+                        <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#E6EDF3;">
+                          <input type="checkbox" id="byo-deep-agent-toggle" data-testid="byo-deep-agent-toggle" style="accent-color:#238636;width:15px;height:15px;cursor:pointer;" />
+                          Advanced: Deep Agent Audit
+                        </span>
+                        <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#8B949E;">PYTHON SANDBOX · UP TO 10 MIN</span>
+                      </label>
+
+                      <div
+                        id="byo-progress-box"
+                        data-testid="byo-progress-box"
+                        style="display:none;padding:14px 16px;background:#0D1117;color:#E6EDF3;border:1px solid #30363D;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;"
+                      >
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                          <span id="byo-progress-label" style="color:#3FB950;font-weight:600;">Processing dataset...</span>
+                          <span id="byo-progress-pct" style="color:#8B949E;">0%</span>
+                        </div>
+                        <div style="width:100%;height:6px;background:#21262D;border-radius:3px;margin-top:10px;overflow:hidden;">
+                          <div id="byo-progress-fill" style="width:0%;height:100%;background:#238636;transition:width 0.22s ease-out;"></div>
+                        </div>
+                        <div id="byo-deep-agent-notice" data-testid="byo-deep-agent-notice" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #21262D;flex-direction:column;gap:8px;">
+                          <div style="font-size:11px;color:#8B949E;line-height:1.4;">Deep Agent Audit running in Python sandbox (can take up to 10 minutes)...</div>
+                          <button type="button" id="byo-skip-agent-btn" data-testid="byo-skip-agent-btn" class="gh-btn" style="align-self:flex-start;font-size:11px;">Skip wait &amp; open fast summary →</button>
+                        </div>
+                      </div>
+
+                      <div
+                        id="byo-status-msg"
+                        data-testid="byo-status-msg"
+                        style="display:none;padding:10px 14px;background:#0D1117;color:#3FB950;border:1px solid #30363D;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.4;"
+                      ></div>
+
+                      <!-- Upload Disclaimer -->
+                      <div
+                        id="byo-upload-disclaimer"
+                        data-testid="byo-upload-disclaimer"
+                        style="font-size:12px;line-height:1.5;color:#8B949E;padding-top:12px;border-top:1px solid #21262D;"
+                      >
+                        <p style="margin:0 0 8px 0;">
+                          By using this feature, you confirm that you have the necessary rights to any content that you upload. Do not generate content that infringes on others’ intellectual property or privacy rights. Your use of this generative AI service is subject to our <a href="https://policies.google.com/terms/generative-ai/use-policy" target="_blank" rel="noopener noreferrer" style="color:#58A6FF;text-decoration:underline;font-weight:500;">Prohibited Use Policy</a>.
+                        </p>
+                        <p style="margin:0;">
+                          Please note that uploads, including those from Google Workspace, may be used to develop and improve Google products and services in accordance with our <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer" style="color:#58A6FF;text-decoration:underline;font-weight:500;">terms</a>.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button type="button" id="start-open-btn" data-testid="start-open-btn" class="mag" style="width:100%;padding:16px 24px;background:#238636;color:#FFFFFF;font-size:16px;font-weight:600;border:1px solid rgba(240,246,252,0.1);border-radius:6px;cursor:pointer;text-align:center;">
+                    ${openBtnText} <span class="start-cta-arrow" style="display:inline-block">→</span>
+                  </button>
+                </aside>
+              </div>
+
+              <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid #21262D;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#6E7681;">
+                <span>CSV (.csv) · Excel (.xlsx, .xls) · Google Drive &amp; Sheets</span>
+                <span>Keyboard: ← → chapters · Space play/pause · E explore · A ask</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.stageWrapEl = this.rootEl.querySelector<HTMLElement>('#stagewrap')!;
+    this.stageEl = this.rootEl.querySelector<HTMLElement>('#stage')!;
+    this.underLayerEl = this.rootEl.querySelector<HTMLElement>('#under')!;
+    this.overLayerEl = this.rootEl.querySelector<HTMLElement>('#over')!;
+    this.chromeLayerEl = this.rootEl.querySelector<HTMLElement>('#chrome')!;
+    this.startScreenEl = this.rootEl.querySelector<HTMLElement>('#start-screen')!;
+    this.chapterHostEl = this.rootEl.querySelector<HTMLElement>('#chapter-host')!;
+
+    const uploadHostEl = this.rootEl.querySelector<HTMLElement>('#byo-file-upload-host')!;
+    this.fileUploadInput = new FileUploadInput(uploadHostEl, {
+      onFilesPrepared: (payload) => {
+        const countLabel =
+          payload.summaries.length === 1
+            ? payload.primaryFileName
+            : `${payload.primaryFileName} + ${payload.summaries.length - 1} more`;
+        this.setByoStatusMessage(
+          `Prepared ${countLabel} for data processing — click "Process dataset" or "Process & Open Finance Story".`
+        );
+        const openBtnEl = this.rootEl.querySelector<HTMLButtonElement>('#start-open-btn');
+        if (openBtnEl) {
+          openBtnEl.innerHTML = `Process &amp; Open Finance Story <span class="start-cta-arrow" style="display:inline-block">→</span>`;
+        }
+      },
+      onProcessRequested: (payload) => {
+        void this.processPreparedUploadFiles(payload.rawFiles);
+      },
+      onCleared: () => {
+        this.setByoStatusMessage(null);
+        const openBtnEl = this.rootEl.querySelector<HTMLButtonElement>('#start-open-btn');
+        if (openBtnEl) {
+          openBtnEl.innerHTML = `${openBtnText} <span class="start-cta-arrow" style="display:inline-block">→</span>`;
+        }
+      },
+      onError: (msg) => {
+        this.setByoStatusMessage(msg, true);
+      },
+    });
+  }
+
+  private buildAskOverlayDom(): void {
+    this.askLayerEl = document.createElement('div');
+    this.askLayerEl.className = 'ch';
+    this.askLayerEl.id = 'o-ask';
+    this.askLayerEl.dataset.testid = 'ask-overlay';
+    this.askLayerEl.style.cssText =
+      'position:absolute;inset:0;visibility:hidden;pointer-events:none;z-index:20;';
+
+    const sampleQuestions =
+      this.data.plan.sample_questions && this.data.plan.sample_questions.length > 0
+        ? this.data.plan.sample_questions
+        : ASK_SAMPLE_QUESTIONS;
+
+    const chipsHtml = sampleQuestions
+      .map(
+        (q) =>
+          `<button type="button" class="chip mag" data-ask-q="${this.escapeHtml(q)}" style="cursor:pointer;pointer-events:auto;">${this.escapeHtml(q)}</button>`
+      )
+      .join('');
+
+    this.askLayerEl.innerHTML = `
+      <div class="blk ia" data-ax="l" style="position:absolute;left:64px;top:88px;width:1792px;height:164px;background:#161B22;color:#E6EDF3;border:1px solid #30363D;border-radius:6px;transform-origin:0 50%;pointer-events:auto;">
+        <div class="lab tx" style="position:absolute;left:28px;top:16px;right:220px;display:flex;justify-content:space-between;align-items:center;color:#8B949E;">
+          <span>ASK YOUR LEDGER · QUERY COMMAND PALETTE</span>
+          <button type="button" id="ask-close-btn" data-testid="ask-close-btn" class="gh-btn" style="font-size:11px;padding:4px 10px;cursor:pointer;">← Back to story</button>
+        </div>
+        <input class="tx ia" id="askin" data-testid="ask-input" autocomplete="off" spellcheck="false" placeholder="Ask your ledger anything…" style="position:absolute;left:24px;top:56px;width:1510px;height:86px;padding:0 18px;background:#010409;border:1px solid #30363D;border-radius:6px;font-size:44px;font-weight:400;letter-spacing:-0.02em;color:#E6EDF3;caret-color:#58A6FF;outline:none" />
+        <button type="button" class="tx ia mag" id="askgo" data-testid="ask-submit-btn" style="position:absolute;right:24px;top:56px;width:210px;height:86px;background:#238636;color:#FFFFFF;border:1px solid rgba(240,246,252,0.1);border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:600;letter-spacing:0.08em;cursor:pointer;">ASK ↵</button>
+      </div>
+      <div class="tx ia" id="asks" style="position:absolute;left:64px;top:274px;display:flex;gap:10px;flex-wrap:wrap;width:1792px;pointer-events:auto;">${chipsHtml}</div>
+      <div class="lab tx" style="position:absolute;left:64px;top:358px;color:#8B949E;">ANSWER</div>
+      <div class="later" id="askans" data-testid="ask-answer-value" style="position:absolute;left:52px;top:384px;color:#3FB950;">
+        <div class="num" style="font-size:240px" id="asknum"></div>
+      </div>
+      <div class="later" id="askint" data-testid="ask-answer-interpretation" style="position:absolute;left:64px;top:654px;width:1300px;color:#E6EDF3;">
+        <div style="font-size:32px;letter-spacing:-0.015em;line-height:1.2" id="askintt"></div>
+        <div class="lab" style="position:static;font-size:12px;margin-top:10px;color:#8B949E;" id="askmeta"></div>
+      </div>
+      <div class="blk later ia" data-ax="b" id="askrc" data-testid="ask-receipts-block" style="position:absolute;left:1424px;top:358px;width:432px;height:620px;background:#161B22;color:#E6EDF3;border:1px solid #30363D;border-radius:6px;transform-origin:50% 100%;pointer-events:auto;">
+        <div class="tx" id="askrct" style="position:absolute;left:24px;top:22px;right:24px"></div>
+      </div>
+      ${this.grid.renderAnnotationsHtml(GRID_PRESETS.ask, { legend: false, dows: true })}
+    `;
+
+    this.overLayerEl.appendChild(this.askLayerEl);
+
+    const inputEl = this.askLayerEl.querySelector<HTMLInputElement>('#askin')!;
+    const submitBtn = this.askLayerEl.querySelector<HTMLButtonElement>('#askgo')!;
+    const closeBtn = this.askLayerEl.querySelector<HTMLButtonElement>('#ask-close-btn')!;
+
+    submitBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      void this.submitAskQuestion(inputEl.value, submitBtn);
+    });
+
+    inputEl.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        void this.submitAskQuestion(inputEl.value, submitBtn);
+      } else if (e.key === 'Escape') {
+        this.closeAsk();
+      }
+    });
+
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.closeAsk();
+    });
+
+    this.bindAskSampleChips();
+  }
+
+  private bindAskSampleChips(): void {
+    const inputEl = this.askLayerEl?.querySelector<HTMLInputElement>('#askin');
+    this.askLayerEl?.querySelectorAll<HTMLButtonElement>('[data-ask-q]').forEach((chip) => {
+      chip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const q = chip.dataset.askQ ?? '';
+        if (inputEl) inputEl.value = q;
+        void this.submitAskQuestion(q, chip);
+      });
+    });
+  }
+
+  private bindChapterNavButtons(): void {
+    this.rootEl.querySelectorAll<HTMLButtonElement>('[data-ch-index]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.chIndex);
+        this.goToChapter(idx);
+      });
+    });
+    this.rootEl.querySelectorAll<HTMLButtonElement>('[data-prog-index]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.progIndex);
+        this.goToChapter(idx);
+      });
+    });
+  }
+
+  private setByoStatusMessage(message: string | null, isError = false): void {
+    const msgEl = this.rootEl.querySelector<HTMLElement>('#byo-status-msg');
+    if (!msgEl) return;
+    if (!message) {
+      msgEl.style.display = 'none';
+      msgEl.textContent = '';
+      return;
+    }
+    msgEl.style.display = 'block';
+    msgEl.style.color = isError ? '#FFA198' : '#3FB950';
+    msgEl.style.borderColor = isError ? 'rgba(248, 81, 73, 0.45)' : '#30363D';
+    msgEl.style.background = isError ? 'rgba(248, 81, 73, 0.12)' : '#0D1117';
+    msgEl.textContent = message;
+  }
+
+  private formatElapsedMmSs(elapsedMs: number): string {
+    const totalSec = Math.max(0, Math.floor(elapsedMs / 1000));
+    const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const ss = String(totalSec % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  private stopByoElapsedTimer(): void {
+    if (this.byoElapsedTimer) {
+      clearInterval(this.byoElapsedTimer);
+      this.byoElapsedTimer = null;
+    }
+    this.byoDeepAgentActive = false;
+    this.deepAgentAbortController = null;
+    const noticeEl = this.rootEl.querySelector<HTMLElement>('#byo-deep-agent-notice');
+    if (noticeEl) {
+      noticeEl.style.display = 'none';
+    }
+  }
+
+  private updateByoProgress(step: IngestProgressStep | null): void {
+    const boxEl = this.rootEl.querySelector<HTMLElement>('#byo-progress-box');
+    const labelEl = this.rootEl.querySelector<HTMLElement>('#byo-progress-label');
+    const pctEl = this.rootEl.querySelector<HTMLElement>('#byo-progress-pct');
+    const fillEl = this.rootEl.querySelector<HTMLElement>('#byo-progress-fill');
+    const noticeEl = this.rootEl.querySelector<HTMLElement>('#byo-deep-agent-notice');
+    if (!boxEl || !labelEl || !pctEl || !fillEl) return;
+
+    if (!step) {
+      boxEl.style.display = 'none';
+      if (noticeEl) noticeEl.style.display = 'none';
+      return;
+    }
+    boxEl.style.display = 'block';
+    if (noticeEl) {
+      noticeEl.style.display = this.byoDeepAgentActive ? 'flex' : 'none';
+    }
+    labelEl.textContent = step.label;
+    const clampedPct = Math.max(0, Math.min(100, Math.round(step.progress_pct)));
+    this.byoLastPct = clampedPct;
+    if (this.byoDeepAgentActive) {
+      const mmSs = this.formatElapsedMmSs(Date.now() - this.byoStartMs);
+      pctEl.textContent = `${clampedPct}% · ${mmSs}`;
+    } else {
+      pctEl.textContent = `${clampedPct}%`;
+    }
+    fillEl.style.width = `${clampedPct}%`;
+  }
+
+  private async processPreparedUploadFiles(rawFiles: RawIngestFile[]): Promise<void> {
+    if (rawFiles.length === 0 || this.byoBusy) return;
+    this.byoBusy = true;
+    this.fileUploadInput?.setBusy(true);
+    this.setByoStatusMessage(null);
+    try {
+      this.updateByoProgress({
+        phase: 'parse',
+        label: `Processing ${rawFiles.length} prepared ledger table${rawFiles.length === 1 ? '' : 's'}...`,
+        progress_pct: 15,
+      });
+      await this.runByoIngestionFiles(rawFiles);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to ingest uploaded files.';
+      this.setByoStatusMessage(message, true);
+      this.updateByoProgress(null);
+    } finally {
+      this.byoBusy = false;
+      this.fileUploadInput?.setBusy(false);
+    }
+  }
+
+  public async handleByoFileUpload(fileList: FileList | File[] | null): Promise<void> {
+    if (!fileList || fileList.length === 0 || this.byoBusy) return;
+    this.byoBusy = true;
+    this.fileUploadInput?.setBusy(true);
+    this.setByoStatusMessage(null);
+
+    try {
+      this.updateByoProgress({
+        phase: 'parse',
+        label: `Reading ${fileList.length} selected file${fileList.length === 1 ? '' : 's'}...`,
+        progress_pct: 10,
+      });
+      const rawFiles = await readBrowserFiles(fileList);
+      await this.runByoIngestionFiles(rawFiles);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to ingest uploaded files.';
+      this.setByoStatusMessage(message, true);
+      this.updateByoProgress(null);
+    } finally {
+      this.byoBusy = false;
+      this.fileUploadInput?.setBusy(false);
+    }
+  }
+
+  public async handleByoDriveFetch(): Promise<void> {
+    if (this.byoBusy) return;
+    const driveInput = this.rootEl.querySelector<HTMLInputElement>('#byo-drive-input');
+    const rawUrl = driveInput?.value.trim() ?? '';
+    if (!rawUrl) {
+      this.setByoStatusMessage(
+        'Paste a Google Drive file/folder link or Google Sheets URL first.',
+        true
+      );
+      driveInput?.focus();
+      return;
+    }
+
+    this.byoBusy = true;
+    this.setByoStatusMessage(null);
+
+    try {
+      const files = await fetchGoogleDriveInput(rawUrl, undefined, (step) =>
+        this.updateByoProgress(step)
+      );
+      await this.runByoIngestionFiles(files);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to fetch from Google Drive / Sheets.';
+      this.setByoStatusMessage(message, true);
+      this.updateByoProgress(null);
+    } finally {
+      this.byoBusy = false;
+    }
+  }
+
+  private async runByoIngestionFiles(files: RawIngestFile[]): Promise<void> {
+    const entityInput = this.rootEl.querySelector<HTMLInputElement>('#byo-entity-input');
+    const entityNameHint = entityInput?.value.trim() || undefined;
+    const deepAgentAudit = Boolean(
+      this.rootEl.querySelector<HTMLInputElement>('#byo-deep-agent-toggle')?.checked
+    );
+
+    this.stopByoElapsedTimer();
+    this.byoDeepAgentActive = deepAgentAudit;
+    this.byoStartMs = Date.now();
+
+    if (deepAgentAudit) {
+      this.deepAgentAbortController = new AbortController();
+      this.byoElapsedTimer = setInterval(() => {
+        const pctEl = this.rootEl.querySelector<HTMLElement>('#byo-progress-pct');
+        if (pctEl && this.byoDeepAgentActive) {
+          const mmSs = this.formatElapsedMmSs(Date.now() - this.byoStartMs);
+          pctEl.textContent = `${this.byoLastPct}% · ${mmSs}`;
+        }
+      }, 1000);
+    }
+
+    try {
+      const bundle = await processByoIngestion({
+        files,
+        entityNameHint,
+        deepAgentAudit,
+        abortSignal: this.deepAgentAbortController?.signal,
+        onProgress: (step) => this.updateByoProgress(step),
+      });
+
+      this.loadDataset(bundle, true);
+    } finally {
+      this.stopByoElapsedTimer();
+    }
+  }
+
+  /**
+   * Hot-swaps the active `DatasetBundle` across the StoryPlayer, 53x7 InteractiveGrid,
+   * ReceiptsDrawer, ExploreOverlay, and Ask engine, and optionally starts Chapter 1 (`PourChapter`).
+   */
+  public loadDataset(bundle: DatasetBundle, autoStart = true): void {
+    this.timeline.pause();
+    if (this.activeChapterModule) {
+      this.activeChapterModule.unmount();
+      this.activeChapterModule = null;
+    }
+
+    this.data = bundle;
+    this.factMap = new Map(bundle.facts.map((f) => [f.id, f]));
+    this.byoLoaded = true;
+    this.currentChapterIdx = -1;
+
+    const gridAny = this.grid as unknown as {
+      setDataset?: (
+        days: readonly Day[],
+        transactions: readonly Transaction[],
+        options?: {
+          categoryLabels?: Record<string, string>;
+          isB2B?: boolean;
+          milestoneLabel?: string;
+          currencySymbol?: string;
+        }
+      ) => void;
+      initData?: (days: readonly Day[], transactions: readonly Transaction[]) => void;
+      baseColors?: unknown[];
+    };
+
+    if (typeof gridAny.setDataset === 'function') {
+      gridAny.setDataset(bundle.days, bundle.transactions, {
+        categoryLabels: bundle.plan.category_labels,
+        isB2B: Boolean(bundle.plan.business_meta),
+        milestoneLabel: bundle.plan.business_meta?.milestone_singular ?? 'Settlement',
+        currencySymbol: bundle.plan.business_meta?.currency_symbol ?? 'US$',
+      });
+    } else if (typeof gridAny.initData === 'function') {
+      this.grid.days.length = 0;
+      this.grid.particles.length = 0;
+      this.grid.rings = [];
+      this.grid.topDayIndex = 0;
+      if (Array.isArray(gridAny.baseColors)) {
+        gridAny.baseColors.length = 0;
+      }
+      gridAny.initData(bundle.days, bundle.transactions);
+    }
+
+    this.receiptsDrawer.setTransactions(
+      bundle.transactions,
+      bundle.plan.business_meta?.currency_symbol
+    );
+    this.exploreOverlay.setDataset(
+      bundle.days,
+      bundle.transactions,
+      bundle.plan.category_labels,
+      Boolean(bundle.plan.business_meta),
+      bundle.plan.business_meta?.currency_symbol
+    );
+
+    const yearStr =
+      this.factMap.get(bundle.plan.year_fact_id)?.formatted ?? String(bundle.plan.year);
+    const spendFact = this.factMap.get('total_spend_usd');
+    const txnsFact = this.factMap.get('total_transactions_count');
+    const bizMeta = bundle.plan.business_meta;
+
+    // Update top bar & chrome HUD labels
+    const barTitleEl = this.rootEl.querySelector<HTMLElement>('#bar-brand-title');
+    const barSubEl = this.rootEl.querySelector<HTMLElement>('#bar-brand-sub');
+    const chromeBrandEl = this.rootEl.querySelector<HTMLElement>('#chrome-brand-label');
+
+    if (barTitleEl) {
+      barTitleEl.textContent = `${bundle.plan.person_name} · ${bizMeta?.fiscal_period_label ?? yearStr}`;
+    }
+    if (barSubEl) {
+      barSubEl.textContent = `${bizMeta?.archetype_label ?? 'Finance Story'} · ledger analysis`;
+    }
+    if (chromeBrandEl) {
+      chromeBrandEl.textContent = `${bundle.plan.person_name} · ${bizMeta?.fiscal_period_label ?? yearStr} · Finance Story`;
+    }
+
+    // Rebuild chapter nav buttons and progress bar segments
+    const chnavEl = this.rootEl.querySelector<HTMLElement>('#chnav');
+    if (chnavEl) {
+      chnavEl.innerHTML = bundle.plan.chapters
+        .map(
+          (ch, i) =>
+            `<button type="button" data-ch-index="${i}" data-testid="nav-chapter-${i}">${String(i + 1).padStart(2, '0')} ${this.escapeHtml((ch.params.kicker ?? ch.type).replace(/^\d+\s*(?:\/\s*\d+\s*)?·\s*/, ''))}</button>`
+        )
+        .join('');
+    }
+    const progEl = this.rootEl.querySelector<HTMLElement>('#prog');
+    if (progEl) {
+      progEl.innerHTML = bundle.plan.chapters
+        .map(
+          (ch, i) =>
+            `<button type="button" data-prog-index="${i}" aria-label="Jump to ${this.escapeHtml(ch.id)}"><i></i></button>`
+        )
+        .join('');
+    }
+    this.bindChapterNavButtons();
+
+    // Update Ask sample question chips
+    const asksEl = this.askLayerEl?.querySelector<HTMLElement>('#asks');
+    if (asksEl) {
+      const dynamicQuestions =
+        bundle.plan.sample_questions && bundle.plan.sample_questions.length > 0
+          ? bundle.plan.sample_questions
+          : this.buildDynamicAskSampleQuestions(bundle);
+      asksEl.innerHTML = dynamicQuestions
+        .map(
+          (q) =>
+            `<button type="button" class="chip mag" data-ask-q="${this.escapeHtml(q)}" style="cursor:pointer;pointer-events:auto;">${this.escapeHtml(q)}</button>`
+        )
+        .join('');
+      this.bindAskSampleChips();
+    }
+
+    // Update Start Screen copy & stats
+    const topLeftEl = this.rootEl.querySelector<HTMLElement>('#start-top-left-label');
+    const topRightEl = this.rootEl.querySelector<HTMLElement>('#start-top-right-label');
+    const heroKickerEl = this.rootEl.querySelector<HTMLElement>('#start-hero-kicker');
+    const heroTitleEl = this.rootEl.querySelector<HTMLElement>('#start-hero-title');
+    const heroCopyEl = this.rootEl.querySelector<HTMLElement>('#start-hero-copy');
+    const ctaKickerEl = this.rootEl.querySelector<HTMLElement>('#start-cta-kicker');
+    const statBoxEl = this.rootEl.querySelector<HTMLElement>('#start-stat-box');
+    const statLabelEl = this.rootEl.querySelector<HTMLElement>('#start-stat-label');
+    const statSupEl = this.rootEl.querySelector<HTMLElement>('#start-stat-sup');
+    const spendValEl = this.rootEl.querySelector<HTMLElement>('#start-spend-val');
+    const openBtnEl = this.rootEl.querySelector<HTMLButtonElement>('#start-open-btn');
+
+    if (topLeftEl) {
+      topLeftEl.textContent = `${bundle.plan.person_name.toUpperCase()} · ${bizMeta?.archetype_label?.toUpperCase() ?? 'FINANCE STORY'}`;
+    }
+    if (topRightEl) {
+      topRightEl.textContent = `${txnsFact?.formatted ?? String(bundle.transactions.length)} RECORDS · ${bizMeta?.fiscal_period_label ?? yearStr}`;
+    }
+    if (heroKickerEl) {
+      heroKickerEl.textContent = bizMeta
+        ? `${bizMeta.entity_name.toUpperCase()} · ${bizMeta.fiscal_period_label}`
+        : 'EXECUTIVE INTELLIGENCE';
+    }
+    if (heroTitleEl) {
+      heroTitleEl.textContent = 'Finance Story.';
+    }
+    if (heroCopyEl) {
+      heroCopyEl.textContent = this.resolveCopy(bundle.plan.one_line);
+    }
+    if (ctaKickerEl) {
+      ctaKickerEl.textContent = 'LEDGER ANALYSIS · READY TO PLAY';
+    }
+    if (statBoxEl) {
+      statBoxEl.style.display = 'block';
+    }
+    if (statLabelEl && bizMeta?.outflow_label) {
+      statLabelEl.textContent = bizMeta.outflow_label.toUpperCase();
+    }
+    const currencySym = bizMeta?.currency_symbol ?? 'US$';
+    if (statSupEl) {
+      statSupEl.textContent = currencySym === 'US$' ? 'US' : currencySym;
+    }
+    if (spendValEl) {
+      const rawFormatted = spendFact?.formatted ?? '';
+      spendValEl.textContent =
+        currencySym === 'US$' ? rawFormatted : rawFormatted.replace(/^\$/, '');
+    }
+    if (openBtnEl) {
+      openBtnEl.innerHTML = `Open Finance Story <span class="start-cta-arrow" style="display:inline-block">→</span>`;
+    }
+
+    this.rootEl.dataset.ready = 'true';
+    this.rootEl.dataset.transactions = String(bundle.transactions.length);
+    this.rootEl.dataset.chapters = String(bundle.plan.chapters.length);
+    this.rootEl.dataset.person = bundle.plan.person_name;
+
+    this.grid.stepAndDraw(0);
+    this.timeline.logEvent('dataset.load', {
+      person: bundle.plan.person_name,
+      year: bundle.plan.year,
+      transactions: bundle.transactions.length,
+    });
+
+    if (autoStart) {
+      this.startStory();
+    }
+  }
+
+  private buildDynamicAskSampleQuestions(bundle: DatasetBundle): string[] {
+    const topMerchant = this.factMap.get('top_merchant_name')?.formatted;
+    const yearStr = String(bundle.plan.year);
+    const questions: string[] = [];
+    if (topMerchant) {
+      questions.push(`How much did we spend at ${topMerchant}?`);
+    }
+    questions.push(`Show spending by month in ${yearStr}`);
+    questions.push(`Show spending by category`);
+    questions.push(`What was the biggest single payment?`);
+    questions.push(`How much did we spend in Q1?`);
+    questions.push(`What are our top vendors?`);
+    return questions.slice(0, 6);
+  }
+
+  /**
+   * Re-opens the Data Source screen on `#start-screen` at any time.
+   */
+  public openDataIngestion(): void {
+    this.timeline.pause();
+    this.updatePauseButtonLabel();
+    if (this.mode === 'explore') {
+      this.exploreOverlay.close();
+    }
+    if (this.mode === 'ask') {
+      gsap.set(this.askLayerEl, { autoAlpha: 0 });
+    }
+    this.mode = 'start';
+    this.byoMode = true;
+    const topLeftEl = this.rootEl.querySelector<HTMLElement>('#start-top-left-label');
+    const topRightEl = this.rootEl.querySelector<HTMLElement>('#start-top-right-label');
+    if (topLeftEl) {
+      topLeftEl.textContent = 'FINANCE STORY · INTERACTIVE SUMMARY';
+    }
+    if (topRightEl) {
+      topRightEl.textContent = 'LEDGER ANALYSIS';
+    }
+    this.updateByoProgress(null);
+    this.setByoStatusMessage('Upload a file or paste a Google Drive link to load a new dataset.');
+    this.startScreenEl.style.display = 'flex';
+    gsap.to(this.startScreenEl, {
+      autoAlpha: 1,
+      duration: this.timeline.isReducedMotion() ? 0.1 : 0.25,
+      ease: 'power2.out',
+    });
+    const chlEl = this.rootEl.querySelector<HTMLElement>('#chl');
+    if (chlEl) {
+      chlEl.textContent = 'FINANCE STORY · SOURCE';
+    }
+    this.updateNavigationState();
+  }
+
+  private bindEvents(): void {
+    // Google Drive URL Import & Deep Agent Skip
+    const driveInput = this.rootEl.querySelector<HTMLInputElement>('#byo-drive-input');
+    const driveFetchBtn = this.rootEl.querySelector<HTMLButtonElement>('#byo-drive-fetch-btn');
+    const skipAgentBtn = this.rootEl.querySelector<HTMLButtonElement>('#byo-skip-agent-btn');
+
+    skipAgentBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.deepAgentAbortController?.abort();
+    });
+
+    driveFetchBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      void this.handleByoDriveFetch();
+    });
+    driveInput?.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        void this.handleByoDriveFetch();
+      }
+    });
+
+    // Start Screen button
+    const startBtn = this.rootEl.querySelector<HTMLButtonElement>('#start-open-btn');
+    startBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.fileUploadInput?.hasPreparedFiles()) {
+        void this.processPreparedUploadFiles(this.fileUploadInput.getPreparedFiles());
+        return;
+      }
+      if (this.byoMode && !this.byoLoaded) {
+        const pendingDriveUrl = driveInput?.value.trim() ?? '';
+        if (pendingDriveUrl.length > 0) {
+          void this.handleByoDriveFetch();
+          return;
+        }
+        this.setByoStatusMessage(
+          'Select a CSV (.csv) or Excel (.xlsx, .xls) file or paste a Google Drive link to launch your Finance Story.',
+          true
+        );
+        this.fileUploadInput?.openFilePicker();
+        return;
+      }
+
+      if (
+        typeof navigator !== 'undefined' &&
+        !navigator.webdriver &&
+        typeof document !== 'undefined' &&
+        !document.fullscreenElement &&
+        typeof document.documentElement?.requestFullscreen === 'function'
+      ) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+      this.startStory();
+    });
+
+    const openCurrentChapterReceipts = (): void => {
+      const ch = this.data.plan.chapters[Math.max(0, this.currentChapterIdx)];
+      if (ch) {
+        this.openReceipts(this.resolveCopy(ch.headline), ch.txn_ids);
+      }
+    };
+
+    // GitHub Header & UnderlineNav controls
+    this.rootEl
+      .querySelector('#nav-tab-data')
+      ?.addEventListener('click', () => this.openDataIngestion());
+    this.rootEl.querySelector('#nav-tab-story')?.addEventListener('click', () => {
+      if (this.mode === 'explore') {
+        this.closeExplore();
+      } else if (this.mode === 'ask') {
+        this.closeAsk();
+      } else if (this.mode === 'start') {
+        if (this.fileUploadInput?.hasPreparedFiles()) {
+          void this.processPreparedUploadFiles(this.fileUploadInput.getPreparedFiles());
+        } else {
+          this.startStory();
+        }
+      }
+    });
+    this.rootEl.querySelector('#nav-prev-btn')?.addEventListener('click', () => this.prevChapter());
+    this.rootEl.querySelector('#nav-next-btn')?.addEventListener('click', () => this.nextChapter());
+    this.rootEl
+      .querySelector('#nav-pause-btn')
+      ?.addEventListener('click', () => this.togglePause());
+    this.rootEl
+      .querySelector('#nav-explore-btn')
+      ?.addEventListener('click', () => this.openExplore());
+    this.rootEl.querySelector('#nav-ask-btn')?.addEventListener('click', () => this.openAsk());
+    this.rootEl
+      .querySelector('#nav-receipts-btn')
+      ?.addEventListener('click', openCurrentChapterReceipts);
+    this.rootEl.querySelector('#nav-share-btn')?.addEventListener('click', () => {
+      void this.exportShareCard('1080x1350');
+    });
+    this.rootEl
+      .querySelector('#nav-data-btn')
+      ?.addEventListener('click', () => this.openDataIngestion());
+
+    // On-stage HUD controls (#stage-hud-nav)
+    this.rootEl.querySelector('#hud-prev-btn')?.addEventListener('click', () => this.prevChapter());
+    this.rootEl.querySelector('#hud-next-btn')?.addEventListener('click', () => this.nextChapter());
+    this.rootEl
+      .querySelector('#hud-pause-btn')
+      ?.addEventListener('click', () => this.togglePause());
+    this.rootEl
+      .querySelector('#hud-explore-btn')
+      ?.addEventListener('click', () => this.openExplore());
+    this.rootEl.querySelector('#hud-ask-btn')?.addEventListener('click', () => this.openAsk());
+    this.rootEl
+      .querySelector('#hud-receipts-btn')
+      ?.addEventListener('click', openCurrentChapterReceipts);
+    this.rootEl.querySelector('#hud-share-btn')?.addEventListener('click', () => {
+      void this.exportShareCard('1080x1350');
+    });
+    this.rootEl
+      .querySelector('#hud-data-btn')
+      ?.addEventListener('click', () => this.openDataIngestion());
+
+    const rmInput = this.rootEl.querySelector<HTMLInputElement>('#rmtog');
+    rmInput?.addEventListener('change', () => {
+      this.setReducedMotion(Boolean(rmInput.checked));
+    });
+
+    // Chapter nav buttons & progress bar segments
+    this.bindChapterNavButtons();
+
+    // Stage pointer interactions (Explore + Phone gestures)
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let holdTimer: ReturnType<typeof setTimeout> | null = null;
+    let heldPause = false;
+
+    const toStageCoords = (e: PointerEvent): [number, number] => {
+      const r = this.stageEl.getBoundingClientRect();
+      const s = this.stageScale || 1;
+      return [(e.clientX - r.left) / s, (e.clientY - r.top) / s];
+    };
+
+    this.stageEl.addEventListener('pointermove', (e) => {
+      if (this.mode === 'explore') {
+        const [x, y] = toStageCoords(e);
+        this.exploreOverlay.handlePointerMove(x, y);
+      }
+    });
+
+    this.stageEl.addEventListener('pointerleave', () => {
+      if (this.mode === 'explore') {
+        this.grid.clearHover();
+        this.exploreOverlay.hideTooltip();
+      }
+    });
+
+    this.stageEl.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('button, input, aside')) return;
+      const [x, y] = toStageCoords(e);
+      if (this.mode === 'explore') {
+        this.exploreOverlay.handlePointerDown(x, y);
+        return;
+      }
+
+      if (this.viewportMode === 'phone' && this.mode === 'story') {
+        touchStartX = e.clientX;
+        touchStartY = e.clientY;
+        heldPause = false;
+        holdTimer = setTimeout(() => {
+          heldPause = true;
+          this.timeline.pause();
+          this.updatePauseButtonLabel();
+        }, 280);
+      }
+    });
+
+    this.stageEl.addEventListener('pointerup', (e) => {
+      if (this.mode === 'explore') {
+        this.exploreOverlay.handlePointerUp();
+        return;
+      }
+
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+
+      if (this.viewportMode === 'phone' && this.mode === 'story') {
+        if (heldPause) {
+          this.timeline.play();
+          this.updatePauseButtonLabel();
+          return;
+        }
+        const dy = e.clientY - touchStartY;
+        const dx = e.clientX - touchStartX;
+        if (dy < -50 && Math.abs(dy) > Math.abs(dx)) {
+          this.openExplore();
+          return;
+        }
+        if (Math.abs(dx) < 25 && Math.abs(dy) < 25) {
+          const rect = this.stageEl.getBoundingClientRect();
+          if (e.clientX - rect.left > rect.width / 2) {
+            this.nextChapter();
+          } else {
+            this.prevChapter();
+          }
+        }
+      }
+    });
+
+    // Keyboard navigation
+    this.keydownBound = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (this.receiptsDrawer.isOpen()) {
+          this.receiptsDrawer.close();
+        } else if (this.exploreOverlay.flipCard.isOpen()) {
+          this.exploreOverlay.flipCard.close();
+        } else if (this.mode === 'ask') {
+          this.closeAsk();
+        } else if (this.mode === 'explore') {
+          this.closeExplore();
+        } else if (this.mode === 'start' && this.started) {
+          this.startStory();
+        }
+        return;
+      }
+      if (!this.started && (e.key === 'Enter' || e.key === ' ')) {
+        if (this.byoMode && !this.byoLoaded) {
+          return;
+        }
+        e.preventDefault();
+        this.startStory();
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        this.nextChapter();
+      } else if (e.key === 'ArrowLeft') {
+        this.prevChapter();
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        this.togglePause();
+      } else if (e.key === 'e' || e.key === 'E') {
+        if (this.mode === 'explore') this.closeExplore();
+        else this.openExplore();
+      } else if (e.key === 'a' || e.key === 'A') {
+        if (this.mode === 'ask') this.closeAsk();
+        else this.openAsk();
+      }
+    };
+    window.addEventListener('keydown', this.keydownBound);
+
+    this.resizeBound = () => this.fitViewport();
+    window.addEventListener('resize', this.resizeBound);
+
+    // GSAP 60fps ticker loop
+    this.lastFrameMs = typeof performance !== 'undefined' ? performance.now() : 0;
+    this.tickerBound = () => {
+      const nowMs =
+        typeof performance !== 'undefined' ? performance.now() : this.lastFrameMs + 16.67;
+      const dtSec = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
+      this.lastFrameMs = nowMs;
+      if (!this.manualStepping) {
+        this.exploreOverlay.step(dtSec);
+        this.grid.stepAndDraw(dtSec);
+      }
+      this.updateChromeHud();
+    };
+    gsap.ticker.add(this.tickerBound);
+  }
+
+  private playStartScreenIntro(): void {
+    if (this.timeline.isReducedMotion()) return;
+    const heroBlock = this.startScreenEl.querySelector<HTMLElement>('#start-hero-block');
+    const heroTitle = this.startScreenEl.querySelector<HTMLElement>('#start-hero-title');
+    const heroCopy = this.startScreenEl.querySelector<HTMLElement>('#start-hero-copy');
+    const ctaCard = this.startScreenEl.querySelector<HTMLElement>('#start-cta-card');
+    const ctaArrow = this.startScreenEl.querySelector<HTMLElement>('.start-cta-arrow');
+    const bgTiles = Array.from(
+      this.startScreenEl.querySelectorAll<HTMLElement>('#start-bg-grid .start-bg-tile')
+    );
+
+    if (bgTiles.length > 0) {
+      gsap.fromTo(
+        bgTiles,
+        { scale: 0 },
+        {
+          scale: 1,
+          duration: 0.45,
+          ease: 'back.out(1.4)',
+          stagger: 0.02,
+        }
+      );
+      gsap.to(bgTiles, {
+        y: -10,
+        scale: 1.08,
+        duration: MOTION_TOKENS.beat,
+        ease: 'sine.inOut',
+        yoyo: true,
+        repeat: -1,
+        stagger: {
+          each: 0.04,
+          from: 'random',
+        },
+      });
+    }
+
+    if (heroBlock) {
+      gsap.fromTo(heroBlock, { scaleY: 0 }, { scaleY: 1, duration: 0.52, ease: 'back.out(1.25)' });
+    }
+    if (heroTitle) {
+      gsap.fromTo(
+        heroTitle,
+        { y: 28, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.48, delay: 0.14, ease: 'power3.out' }
+      );
+    }
+    if (heroCopy) {
+      gsap.fromTo(
+        heroCopy,
+        { y: 18, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.42, delay: 0.24, ease: 'power3.out' }
+      );
+    }
+    if (ctaCard) {
+      gsap.fromTo(
+        ctaCard,
+        { scaleY: 0 },
+        { scaleY: 1, duration: 0.54, delay: 0.1, ease: 'back.out(1.25)' }
+      );
+    }
+    if (ctaArrow) {
+      gsap.to(ctaArrow, {
+        x: 7,
+        duration: MOTION_TOKENS.beat,
+        ease: 'sine.inOut',
+        yoyo: true,
+        repeat: -1,
+      });
+    }
+  }
+
+  public fitViewport(): void {
+    const isFilm = document.body.classList.contains('film');
+    const barEl = this.rootEl.querySelector<HTMLElement>('#bar');
+    const barH = isFilm || !barEl ? 0 : barEl.offsetHeight;
+    const availW = Math.max(320, document.documentElement.clientWidth);
+    const availH = Math.max(320, window.innerHeight - barH);
+
+    this.viewportMode = document.documentElement.clientWidth < 768 ? 'phone' : 'desktop';
+    const hasNativePhoneStage =
+      this.viewportMode === 'phone' &&
+      this.started &&
+      this.mode === 'story' &&
+      Boolean(this.chapterHostEl?.querySelector('[data-viewport="phone"]'));
+
+    this.stageEl.classList.toggle('phone-layout', this.viewportMode === 'phone');
+    this.stageWrapEl.classList.toggle('native-phone', hasNativePhoneStage);
+    this.stageEl.classList.toggle('native-phone', hasNativePhoneStage);
+
+    const baseW = hasNativePhoneStage ? 390 : 1920;
+    const baseH = hasNativePhoneStage ? 844 : 1080;
+
+    this.stageScale = isFilm
+      ? Math.min(availW / baseW, availH / baseH)
+      : Math.max(0.18, Math.min(availW / baseW, availH / baseH));
+
+    this.stageWrapEl.style.setProperty('--s', String(this.stageScale));
+    this.stageEl.style.setProperty('--s', String(this.stageScale));
+
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const bs = Math.min(2, Math.max(1, this.stageScale * dpr));
+    this.grid.backingScale = bs;
+    const targetW = Math.round(1920 * bs);
+    const targetH = Math.round(1080 * bs);
+    if (this.grid.canvas.width !== targetW || this.grid.canvas.height !== targetH) {
+      this.grid.canvas.width = targetW;
+      this.grid.canvas.height = targetH;
+    }
+  }
+
+  public startStory(): void {
+    if (!this.started) {
+      this.started = true;
+      this.audioCue.unlock();
+      this.timeline.logEvent('start_open', { year: this.data.plan.year });
+    }
+    gsap.killTweensOf(this.startScreenEl.querySelectorAll('*'));
+    if (this.timeline.isReducedMotion()) {
+      gsap.set(this.startScreenEl, { autoAlpha: 0 });
+      this.startScreenEl.style.display = 'none';
+    } else {
+      gsap.to(this.startScreenEl, {
+        autoAlpha: 0,
+        duration: 0.28,
+        ease: 'power2.out',
+        onComplete: () => {
+          this.startScreenEl.style.display = 'none';
+        },
+      });
+    }
+    this.goToChapter(0);
+  }
+
+  public goToChapter(indexOrId: number | string): void {
+    if (!this.started) {
+      this.started = true;
+      this.audioCue.unlock();
+      this.timeline.logEvent('start_open', { year: this.data.plan.year });
+      this.startScreenEl.style.display = 'none';
+    }
+
+    const chapters = this.data.plan.chapters;
+    let targetIdx = 0;
+    if (typeof indexOrId === 'number') {
+      targetIdx = Math.max(0, Math.min(chapters.length - 1, indexOrId));
+    } else {
+      const found = chapters.findIndex((c) => c.id === indexOrId || c.type === indexOrId);
+      targetIdx = found >= 0 ? found : 0;
+    }
+
+    if (this.mode === 'explore') {
+      this.exploreOverlay.close();
+    }
+    if (this.mode === 'ask') {
+      gsap.set(this.askLayerEl, { autoAlpha: 0 });
+    }
+
+    this.mode = 'story';
+    const prevIdx = this.currentChapterIdx;
+    this.currentChapterIdx = targetIdx;
+    const chapter = chapters[targetIdx]!;
+
+    // Interrupt immediately within 1 frame
+    if (this.activeChapterModule) {
+      this.activeChapterModule.unmount();
+      this.activeChapterModule = null;
+    }
+
+    gsap.set(this.chapterHostEl, { autoAlpha: 1 });
+    const tl = this.timeline.resetTimeline(chapter.id);
+    this.timeline.play(1);
+    this.updatePauseButtonLabel();
+
+    const mod = this.resolveChapterModule(chapter);
+    this.activeChapterModule = mod;
+
+    const ctx = this.createChapterContext(chapter);
+    mod.mount(this.chapterHostEl, ctx);
+    this.fitChapterLayout(this.chapterHostEl);
+    this.fitViewport();
+    mod.play(this.timeline);
+
+    this.timeline.logEvent('chapter.go', {
+      from: prevIdx >= 0 ? (chapters[prevIdx]?.id ?? null) : null,
+      to: chapter.id,
+    });
+    this.audioCue.triggerCue(`chapter.${chapter.id}`, Math.round(tl.time() * 1000), 0);
+    this.updateNavigationState();
+  }
+
+  private fitChapterLayout(stageGroup: HTMLElement): void {
+    if (!stageGroup || typeof stageGroup.querySelectorAll !== 'function') return;
+
+    // 1. Auto-Fit .blk .num (and #swtot, #swloudv, #asknum)
+    const numElements = new Set<HTMLElement>(
+      Array.from(
+        stageGroup.querySelectorAll<HTMLElement>(
+          '.blk .num, [data-testid="sweep-running-total"], #swtot, #swloudv, #asknum'
+        )
+      )
+    );
+
+    numElements.forEach((el) => {
+      const numEl =
+        el.id === 'swtot' && el.parentElement?.classList.contains('num') ? el.parentElement : el;
+      const blk = numEl.closest<HTMLElement>('.blk');
+      const parentWidth = blk
+        ? blk.clientWidth || Number.parseFloat(blk.style.width) || 0
+        : numEl.id === 'asknum'
+          ? 1368
+          : 968;
+      const availWidth = parentWidth - 48;
+      if (availWidth <= 0) return;
+
+      const inlinePx = Number.parseFloat(numEl.style.fontSize);
+      const computedPx =
+        typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+          ? Number.parseFloat(window.getComputedStyle(numEl).fontSize)
+          : NaN;
+      let currentPx = !Number.isNaN(inlinePx) && inlinePx > 0 ? inlinePx : computedPx || 64;
+
+      const supText = Array.from(numEl.querySelectorAll('sup'))
+        .map((s) => s.textContent ?? '')
+        .join('');
+
+      if (numEl.dataset.target !== undefined) {
+        const finalStr =
+          (numEl.dataset.prefix ?? '') +
+          Number(numEl.dataset.target).toLocaleString('en-US') +
+          (numEl.dataset.suffix ?? '') +
+          supText;
+        const estimatedWidth = finalStr.length * 0.56 * currentPx;
+        if (estimatedWidth > availWidth) {
+          currentPx = Math.max(24, Math.floor(currentPx * (availWidth / estimatedWidth) * 0.94));
+          numEl.style.fontSize = `${currentPx}px`;
+        }
+      } else {
+        const odoOrValEl = numEl.querySelector<HTMLElement>('.od, #swtot, #askodo');
+        const odoText = odoOrValEl ? (odoOrValEl.dataset.v ?? odoOrValEl.textContent ?? '') : '';
+        let siblingText = '';
+        if (odoOrValEl && numEl.childNodes && typeof numEl.childNodes.length === 'number') {
+          siblingText = Array.from(numEl.childNodes)
+            .filter(
+              (n) =>
+                n !== odoOrValEl &&
+                !(n.nodeType === 1 && (n as HTMLElement).tagName?.toUpperCase() === 'SUP') &&
+                !(
+                  n.nodeType === 1 &&
+                  typeof (n as HTMLElement).contains === 'function' &&
+                  (n as HTMLElement).contains(odoOrValEl)
+                )
+            )
+            .map((n) => n.textContent ?? '')
+            .join('')
+            .trim();
+        } else if (odoOrValEl) {
+          const suffixMatch = /([×%]+)\s*$/.exec(numEl.textContent ?? '');
+          if (suffixMatch && !odoText.endsWith(suffixMatch[1]!)) {
+            siblingText = suffixMatch[1]!;
+          }
+        }
+        const valText = odoText + siblingText;
+        if (valText.length > 0) {
+          const estimatedWidth = (valText.length + supText.length * 0.35) * 0.62 * currentPx;
+          if (estimatedWidth > availWidth) {
+            currentPx = Math.max(24, Math.floor(currentPx * (availWidth / estimatedWidth) * 0.94));
+            numEl.style.fontSize = `${currentPx}px`;
+          }
+        }
+      }
+
+      for (let pass = 0; pass < 4; pass++) {
+        if (numEl.scrollWidth <= availWidth) break;
+        const cur = Number.parseFloat(numEl.style.fontSize) || currentPx;
+        if (cur <= 20) break;
+        const scaled = Math.max(
+          20,
+          Math.min(cur - 2, Math.floor(cur * (availWidth / numEl.scrollWidth) * 0.92))
+        );
+        numEl.style.fontSize = `${scaled}px`;
+        currentPx = scaled;
+      }
+    });
+
+    // 2. Auto-Fit .ch-header-stack Headlines
+    const stacks = Array.from(stageGroup.querySelectorAll<HTMLElement>('.ch-header-stack'));
+    const headlines = new Set<HTMLElement>(
+      Array.from(stageGroup.querySelectorAll<HTMLElement>('[data-testid="chapter-headline"]'))
+    );
+    stacks.forEach((stack) => {
+      const h = stack.querySelector<HTMLElement>('[data-testid="chapter-headline"]');
+      if (h) headlines.add(h);
+    });
+
+    headlines.forEach((headlineEl) => {
+      const stack = headlineEl.closest<HTMLElement>('.ch-header-stack');
+      for (let step = 0; step < 5; step++) {
+        const inlinePx = Number.parseFloat(headlineEl.style.fontSize);
+        const computedStyle =
+          typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+            ? window.getComputedStyle(headlineEl)
+            : null;
+        const currentPx =
+          !Number.isNaN(inlinePx) && inlinePx > 0
+            ? inlinePx
+            : Number.parseFloat(computedStyle?.fontSize ?? '88') || 88;
+        const rawLh = Number.parseFloat(computedStyle?.lineHeight ?? '');
+        const lineHeight = !Number.isNaN(rawLh) && rawLh > 0 ? rawLh : currentPx * 0.98;
+
+        const stackOverflows = Boolean(
+          stack && stack.clientHeight > 0 && stack.scrollHeight > stack.clientHeight
+        );
+        const headlineOverflows = headlineEl.scrollHeight > lineHeight * 2.4;
+
+        if (!stackOverflows && !headlineOverflows) {
+          break;
+        }
+        if (currentPx <= 24) {
+          break;
+        }
+        const nextPx = Math.max(24, Math.floor(currentPx * 0.85));
+        headlineEl.style.fontSize = `${nextPx}px`;
+        if (nextPx <= 24) break;
+      }
+
+      if (stack && stack.clientHeight > 0 && stack.scrollHeight > stack.clientHeight) {
+        const bodyEl = stack.querySelector<HTMLElement>('[data-testid="chapter-body"]');
+        if (bodyEl) {
+          for (let step = 0; step < 3; step++) {
+            if (stack.scrollHeight <= stack.clientHeight) break;
+            const bodyInlinePx = Number.parseFloat(bodyEl.style.fontSize);
+            const bodyComputed =
+              typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+                ? window.getComputedStyle(bodyEl)
+                : null;
+            const bodyPx =
+              !Number.isNaN(bodyInlinePx) && bodyInlinePx > 0
+                ? bodyInlinePx
+                : Number.parseFloat(bodyComputed?.fontSize ?? '16') || 16;
+            const nextBodyPx = Math.max(12, Math.floor(bodyPx * 0.88));
+            bodyEl.style.fontSize = `${nextBodyPx}px`;
+            if (nextBodyPx <= 12) break;
+          }
+        }
+      }
+    });
+  }
+
+  public nextChapter(): void {
+    if (!this.started) {
+      this.startStory();
+      return;
+    }
+    if (this.currentChapterIdx < this.data.plan.chapters.length - 1) {
+      this.goToChapter(this.currentChapterIdx + 1);
+    }
+  }
+
+  public prevChapter(): void {
+    if (!this.started) return;
+    if (this.currentChapterIdx > 0) {
+      this.goToChapter(this.currentChapterIdx - 1);
+    }
+  }
+
+  public togglePause(): void {
+    if (this.timeline.isPlaying()) {
+      this.timeline.pause();
+    } else {
+      this.timeline.play();
+    }
+    this.updatePauseButtonLabel();
+  }
+
+  private updatePauseButtonLabel(): void {
+    const label = this.timeline.isPlaying() ? '❚❚ Pause' : '▶ Play';
+    const btn = this.rootEl.querySelector<HTMLButtonElement>('#nav-pause-btn');
+    if (btn) {
+      btn.textContent = label;
+    }
+    const hudBtn = this.rootEl.querySelector<HTMLButtonElement>('#hud-pause-btn');
+    if (hudBtn) {
+      hudBtn.textContent = label;
+    }
+  }
+
+  public openExplore(initialCategory?: Category): void {
+    if (!this.started) {
+      this.started = true;
+      this.startScreenEl.style.display = 'none';
+    }
+    if (this.mode === 'ask') {
+      gsap.set(this.askLayerEl, { autoAlpha: 0 });
+    }
+    this.timeline.pause();
+    this.updatePauseButtonLabel();
+    gsap.set(this.chapterHostEl, { autoAlpha: 0 });
+    this.mode = 'explore';
+    if (this.stageEl.classList.contains('native-phone')) {
+      this.fitViewport();
+    }
+    this.exploreOverlay.open(initialCategory);
+    this.updateNavigationState();
+  }
+
+  public closeExplore(): void {
+    if (this.mode !== 'explore') return;
+    this.exploreOverlay.close();
+    this.mode = 'story';
+    gsap.set(this.chapterHostEl, { autoAlpha: 1 });
+    if (this.currentChapterIdx < 0) {
+      this.goToChapter(0);
+    } else {
+      this.goToChapter(this.currentChapterIdx);
+    }
+  }
+
+  public openAsk(prefillQuestion?: string): void {
+    if (!this.started) {
+      this.started = true;
+      this.startScreenEl.style.display = 'none';
+    }
+    if (this.mode === 'explore') {
+      this.exploreOverlay.close();
+    }
+    this.timeline.pause();
+    this.updatePauseButtonLabel();
+    gsap.set(this.chapterHostEl, { autoAlpha: 0 });
+    this.mode = 'ask';
+    if (this.stageEl.classList.contains('native-phone')) {
+      this.fitViewport();
+    }
+
+    this.grid.hideAllParticles();
+    this.grid.daysVisible = true;
+    this.grid.setGridGeometry(GRID_PRESETS.ask, { dur: 0.45 });
+    this.grid.resetToBaseColors();
+
+    gsap.set(this.askLayerEl, { autoAlpha: 1 });
+    const tl = this.manualStepping ? this.timeline.resetTimeline('ask') : gsap.timeline();
+    enterStageGroup(this.askLayerEl, tl, 0, this.timeline.isReducedMotion());
+
+    const inputEl = this.askLayerEl.querySelector<HTMLInputElement>('#askin');
+    if (inputEl) {
+      if (prefillQuestion) {
+        inputEl.value = prefillQuestion;
+        void this.submitAskQuestion(prefillQuestion);
+      } else {
+        inputEl.focus({ preventScroll: true });
+      }
+    }
+    this.timeline.logEvent('ask.open', prefillQuestion ?? null);
+    this.updateNavigationState();
+  }
+
+  public closeAsk(): void {
+    if (this.mode !== 'ask') return;
+    const tl = gsap.timeline({
+      onComplete: () => {
+        gsap.set(this.askLayerEl, { autoAlpha: 0 });
+      },
+    });
+    exitStageGroup(this.askLayerEl, tl, 0, this.timeline.isReducedMotion());
+    this.mode = 'story';
+    gsap.set(this.chapterHostEl, { autoAlpha: 1 });
+    if (this.currentChapterIdx < 0) {
+      this.goToChapter(0);
+    } else {
+      this.goToChapter(this.currentChapterIdx);
+    }
+  }
+
+  public async submitAskQuestion(question: string, sourceEl?: HTMLElement): Promise<void> {
+    const q = question.trim();
+    if (!q) return;
+
+    let ox = 960;
+    let oy = 200;
+    if (sourceEl) {
+      const r = sourceEl.getBoundingClientRect();
+      const sr = this.stageEl.getBoundingClientRect();
+      const s = this.stageScale || 1;
+      ox = (r.left + r.width / 2 - sr.left) / s;
+      oy = (r.top + r.height / 2 - sr.top) / s;
+    }
+
+    let result: AskQueryResult;
+    if (this.customAskExecutor) {
+      const maybePromise = this.customAskExecutor(q);
+      result = maybePromise instanceof Promise ? await maybePromise : maybePromise;
+    } else {
+      result = this.executeBuiltInAskQuery(q);
+    }
+
+    this.renderAskResult(result, ox, oy);
+  }
+
+  private executeBuiltInAskQuery(question: string): AskQueryResult {
+    return answerQuestionDeterministically(question, this.data.transactions);
+  }
+
+  public renderAskResult(res: AskQueryResult, ox: number, oy: number): void {
+    const ansEl = this.askLayerEl.querySelector<HTMLElement>('#askans')!;
+    const numEl = this.askLayerEl.querySelector<HTMLElement>('#asknum')!;
+    const intEl = this.askLayerEl.querySelector<HTMLElement>('#askint')!;
+    const intTextEl = this.askLayerEl.querySelector<HTMLElement>('#askintt')!;
+    const metaEl = this.askLayerEl.querySelector<HTMLElement>('#askmeta')!;
+    const rcBlockEl = this.askLayerEl.querySelector<HTMLElement>('#askrc')!;
+    const rcContentEl = this.askLayerEl.querySelector<HTMLElement>('#askrct')!;
+
+    if (!res.answerable) {
+      numEl.innerHTML = `<span style="font-size:0.48em;letter-spacing:-0.03em">Can’t tell</span>`;
+      intTextEl.textContent = res.reason_if_not ?? 'This question cannot be answered from the CSV.';
+      const alt = res.suggested_question ?? 'Eating out on weekends';
+      metaEl.innerHTML = `Try instead: <button type="button" id="ask-alt-btn" style="text-decoration:underline;cursor:pointer;color:var(--c1);pointer-events:auto;">${this.escapeHtml(alt)}</button>`;
+      gsap.fromTo([ansEl, intEl], { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.35 });
+      gsap.to(rcBlockEl, { scaleY: 0, duration: 0.25 });
+      this.grid.resetToBaseColors();
+
+      this.askLayerEl.querySelector('#ask-alt-btn')?.addEventListener('click', () => {
+        const inputEl = this.askLayerEl.querySelector<HTMLInputElement>('#askin');
+        if (inputEl) inputEl.value = alt;
+        void this.submitAskQuestion(alt);
+      });
+      this.timeline.logEvent('ask.unanswerable', res.question);
+      return;
+    }
+
+    const matchDateSet = new Set(res.matching_dates);
+    const catColor = res.query.filters.categories[0]
+      ? hexToRgb(CATEGORY_COLORS[res.query.filters.categories[0]] ?? '#3FB950')
+      : RGB_PALETTE.c1;
+
+    this.grid.applyHighlightDatesWave(matchDateSet, catColor, ox, oy);
+
+    const isMoney = res.formatted_answer.startsWith('$');
+    const cleanVal = res.formatted_answer.replace(/^\$/, '');
+    const askCurrencySup = this.escapeHtml(this.data.plan.business_meta?.currency_symbol ?? 'US$');
+    numEl.style.fontSize = '240px';
+    numEl.innerHTML = `${isMoney ? `<sup>${askCurrencySup}</sup>` : ''}<span id="askodo" data-v="${this.escapeHtml(cleanVal)}">${this.escapeHtml(cleanVal)}</span>${!isMoney ? `<sup class="aft">${this.escapeHtml(res.unit_label)}</sup>` : ''}`;
+    const odoEl = numEl.querySelector<HTMLElement>('#askodo')!;
+    const odo = new Odometer(odoEl, cleanVal);
+    this.fitChapterLayout(this.askLayerEl);
+
+    intTextEl.textContent = res.interpretation;
+    metaEl.textContent = `${res.matching_txn_ids.length} purchase${res.matching_txn_ids.length === 1 ? '' : 's'} on ${matchDateSet.size} day${matchDateSet.size === 1 ? '' : 's'} · computed deterministically by code`;
+
+    const topRows = res.receipts
+      .slice()
+      .sort((a, b) => b.amount_minor - a.amount_minor)
+      .slice(0, 11);
+
+    rcContentEl.innerHTML = `
+      <div class="lab" style="position:static;display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid #30363D;color:#E6EDF3;">
+        <span>RECEIPTS (${res.matching_txn_ids.length})</span>
+        <button type="button" id="ask-open-drawer-btn" class="gh-btn gh-btn-primary" style="font-family:'JetBrains Mono',monospace;font-size:10px;padding:4px 9px;cursor:pointer;">Full Drawer →</button>
+      </div>
+      <div style="margin-top:10px">
+        ${topRows
+          .map(
+            (t) =>
+              `<div class="rc ar" style="font:500 13.5px/1.2 'JetBrains Mono',monospace;display:flex;gap:8px;padding:8px 0;align-items:baseline;border-bottom:1px solid #21262D;color:#E6EDF3;">
+                <span style="color:#8B949E;">${this.escapeHtml(t.date.slice(5))}</span>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px">${this.escapeHtml(t.merchant)}</span>
+                <span class="ld" style="flex:1;border-bottom:1px dotted #30363D;"></span>
+                <span style="color:#3FB950;">${formatMoneyMinor(t.amount_minor, { showCents: true, prefix: '' })}</span>
+              </div>`
+          )
+          .join('')}
+      </div>
+    `;
+
+    rcContentEl.querySelector('#ask-open-drawer-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.openReceipts(`Ask: "${res.question}"`, res.matching_txn_ids);
+    });
+
+    const tl = this.manualStepping ? this.timeline.gsapTimeline : gsap.timeline();
+    const baseAt = this.manualStepping ? 0.25 : 0;
+    tl.fromTo(
+      rcBlockEl,
+      { scaleY: 0, autoAlpha: 1 },
+      { scaleY: 1, duration: MOTION_TOKENS.tr.blockIn, ease: EASE.soft },
+      baseAt
+    );
+    tl.set(ansEl, { autoAlpha: 1, y: 0 }, baseAt + 0.15);
+    if (this.manualStepping) {
+      odo.roll({ tl, at: baseAt + 0.15, reducedMotion: this.timeline.isReducedMotion() });
+    } else {
+      tl.call(
+        () => odo.roll({ reducedMotion: this.timeline.isReducedMotion() }),
+        [],
+        baseAt + 0.15
+      );
+    }
+    tl.fromTo(
+      intEl,
+      { autoAlpha: 0, y: 14 },
+      { autoAlpha: 1, y: 0, duration: MOTION_TOKENS.tr.textIn, ease: 'power3.out' },
+      baseAt + 0.35
+    );
+
+    this.timeline.logEvent('ask.answer', {
+      question: res.question,
+      formatted: res.formatted_answer,
+      days: matchDateSet.size,
+    });
+  }
+
+  public openReceipts(title: string, txnIds: readonly string[]): void {
+    this.receiptsDrawer.open(title, txnIds);
+  }
+
+  public async exportShareCard(size: ShareCardSize = '1080x1350'): Promise<string> {
+    const ch =
+      this.currentChapterIdx >= 0 ? this.data.plan.chapters[this.currentChapterIdx] : undefined;
+    const dataUrl = await ShareExporter.downloadShareCard({
+      size,
+      plan: this.data.plan,
+      facts: this.factMap,
+      days: this.data.days,
+      resolveCopy: (tpl) => this.resolveCopy(tpl),
+      chapter: ch,
+    });
+    this.timeline.logEvent('share.export', size);
+    return dataUrl;
+  }
+
+  public setReducedMotion(enabled: boolean): void {
+    this.timeline.setReducedMotion(enabled);
+    this.grid.reducedMotion = enabled;
+    this.receiptsDrawer.reducedMotion = enabled;
+    this.exploreOverlay.flipCard.reducedMotion = enabled;
+    const rmInput = this.rootEl.querySelector<HTMLInputElement>('#rmtog');
+    if (rmInput) rmInput.checked = enabled;
+    if (this.started && this.mode === 'story' && this.currentChapterIdx >= 0) {
+      this.goToChapter(this.currentChapterIdx);
+    }
+  }
+
+  public setFakeCursor(x: number, y: number, clicking = false): void {
+    const fcur = this.stageEl.querySelector<HTMLElement>('#fcur');
+    const fclick = this.stageEl.querySelector<HTMLElement>('#fclick');
+    if (fcur) {
+      gsap.set(fcur, { autoAlpha: 1, x: x - 4, y: y - 3 });
+    }
+    if (clicking && fclick) {
+      gsap.fromTo(
+        fclick,
+        { x, y, scale: 0.3, autoAlpha: 0.9 },
+        { scale: 1, autoAlpha: 0, duration: 0.42, ease: 'power2.out' }
+      );
+    }
+    if (this.mode === 'explore') {
+      this.exploreOverlay.handlePointerMove(x, y);
+    }
+  }
+
+  private resolveChapterModule(chapter: Chapter): ChapterModule {
+    if (chapter.bespoke_module && this.customChapterRegistry.has(chapter.bespoke_module)) {
+      return this.customChapterRegistry.get(chapter.bespoke_module)!();
+    }
+    if (this.customChapterRegistry.has(chapter.id)) {
+      return this.customChapterRegistry.get(chapter.id)!();
+    }
+    return createCoreChapterModule(chapter.type);
+  }
+
+  private createChapterContext(chapter: Chapter): ExtendedChapterContext {
+    const palette = DEFAULT_PALETTES[chapter.palette_id] ?? DEFAULT_PALETTES.ink_solar!;
+    const allowedSet = new Set(chapter.txn_ids);
+    const chapterTxns = this.data.transactions.filter((t) => allowedSet.has(t.id));
+
+    return {
+      chapter,
+      plan: this.data.plan,
+      palette,
+      facts: this.factMap,
+      days: this.data.days,
+      transactions: chapterTxns,
+      allTransactions: this.data.transactions,
+      resolveCopy: (tpl) => this.resolveCopy(tpl),
+      getFact: (fid) => this.getFact(fid),
+      openReceipts: (title, ids) => this.openReceipts(title, ids),
+      openExplore: (cat) => this.openExplore(cat),
+      openAsk: (q) => this.openAsk(q),
+      exportShareCard: (size) => this.exportShareCard(size),
+      viewport: this.viewportMode,
+      reducedMotion: this.timeline.isReducedMotion(),
+      grid: this.grid,
+      onReplayStory: () => this.goToChapter(0),
+    };
+  }
+
+  private updateNavigationState(): void {
+    const total = this.data.plan.chapters.length;
+    const cur = Math.max(0, this.currentChapterIdx);
+    const ch = this.data.plan.chapters[cur];
+
+    const chlEl = this.rootEl.querySelector<HTMLElement>('#chl');
+    if (chlEl) {
+      if (this.mode === 'explore') {
+        chlEl.textContent = 'EXPLORE MODE · 365 DAYS';
+      } else if (this.mode === 'ask') {
+        chlEl.textContent = 'ASK YOUR YEAR · QUERY DSL';
+      } else if (ch) {
+        const badge =
+          !this.data.plan.business_meta && ch.params.badge
+            ? ` · [${ch.params.badge.toUpperCase()}]`
+            : '';
+        const kickerClean = (ch.params.kicker ?? ch.type).replace(
+          /^\d+\s*(?:\/\s*\d+\s*)?·\s*/,
+          ''
+        );
+        chlEl.textContent = `${String(cur + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')} · ${kickerClean.toUpperCase()}${badge}`;
+      }
+    }
+
+    this.rootEl.querySelectorAll<HTMLButtonElement>('[data-ch-index]').forEach((btn) => {
+      const idx = Number(btn.dataset.chIndex);
+      btn.setAttribute(
+        'aria-current',
+        this.mode === 'story' && idx === this.currentChapterIdx ? 'true' : 'false'
+      );
+    });
+
+    const tabMap: Array<[string, boolean]> = [
+      ['#nav-tab-data', this.mode === 'start'],
+      ['#nav-tab-story', this.mode === 'story'],
+      ['#nav-explore-btn', this.mode === 'explore'],
+      ['#nav-ask-btn', this.mode === 'ask'],
+    ];
+    tabMap.forEach(([selector, active]) => {
+      const tab = this.rootEl.querySelector<HTMLElement>(selector);
+      if (!tab) return;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-current', active ? 'page' : 'false');
+    });
+  }
+
+  private updateChromeHud(): void {
+    const progSegments = Array.from(this.rootEl.querySelectorAll<HTMLElement>('#prog button i'));
+    const p = this.timeline.progress();
+    progSegments.forEach((el, k) => {
+      const scale = k < this.currentChapterIdx ? 1 : k === this.currentChapterIdx ? p : 0;
+      el.style.transform = `scaleX(${scale.toFixed(3)})`;
+    });
+
+    const beat = Math.floor(this.grid.clockSec / MOTION_TOKENS.beat);
+    const beatEl = this.rootEl.querySelector<HTMLElement>('#beatn');
+    const dotEl = this.rootEl.querySelector<HTMLElement>('#beatdot');
+    if (beatEl) {
+      beatEl.textContent = String(beat % 1000).padStart(3, '0');
+    }
+    if (dotEl) {
+      dotEl.style.opacity = beat % 2 === 0 ? '1' : '0.35';
+    }
+  }
+
+  public getState(): {
+    started: boolean;
+    chapterIndex: number;
+    chapterId: string | null;
+    mode: 'start' | 'story' | 'explore' | 'ask';
+    reducedMotion: boolean;
+    paused: boolean;
+  } {
+    const ch = this.currentChapterIdx >= 0 ? this.data.plan.chapters[this.currentChapterIdx] : null;
+    return {
+      started: this.started,
+      chapterIndex: this.currentChapterIdx,
+      chapterId: ch?.id ?? null,
+      mode: this.mode,
+      reducedMotion: this.timeline.isReducedMotion(),
+      paused: !this.timeline.isPlaying(),
+    };
+  }
+
+  public getMotionEvents(): readonly MotionEvent[] {
+    return this.timeline.getEvents();
+  }
+
+  public destroy(): void {
+    this.stopByoElapsedTimer();
+    if (this.tickerBound) {
+      gsap.ticker.remove(this.tickerBound);
+      this.tickerBound = null;
+    }
+    if (this.resizeBound) {
+      window.removeEventListener('resize', this.resizeBound);
+      this.resizeBound = null;
+    }
+    if (this.keydownBound) {
+      window.removeEventListener('keydown', this.keydownBound);
+      this.keydownBound = null;
+    }
+  }
+
+  private escapeHtml(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+}
