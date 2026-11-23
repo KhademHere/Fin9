@@ -133,7 +133,7 @@ export class ScrubBar {
       if (!seenMonths.has(v.month)) {
         seenMonths.add(v.month);
         const col = Math.floor((i + firstWeekday) / 7);
-        monthTicks += `<div style="position:absolute;left:${col * geom.p}px;top:12px;width:1px;height:16px;background:#30363D"></div>`;
+        monthTicks += `<div style="position:absolute;left:${col * geom.p}px;top:12px;width:1px;height:16px;background:#353872"></div>`;
       }
     });
 
@@ -141,23 +141,23 @@ export class ScrubBar {
     const speedBtnsHtml = speeds
       .map(
         (s) =>
-          `<button type="button" class="btn" data-speed="${s}" aria-pressed="${s === 1 ? 'true' : 'false'}" style="border:0;border-radius:0;padding:8px 14px;background:${s === 1 ? '#1F6FEB' : '#21262D'};color:${s === 1 ? '#FFFFFF' : '#E6EDF3'}">${s}×</button>`
+          `<button type="button" class="btn" data-speed="${s}" aria-pressed="${s === 1 ? 'true' : 'false'}" style="border:0;border-radius:0;min-height:40px;padding:8px 16px;background:${s === 1 ? '#69306D' : '#181A4E'};color:#F2D7EE">${s}×</button>`
       )
       .join('');
 
     return `
       <div class="dt" id="scrub" data-testid="scrub-track" style="position:absolute;left:${geom.x}px;top:600px;width:${53 * geom.p}px;height:40px;cursor:ew-resize;pointer-events:auto;">
-        <div style="position:absolute;left:0;right:0;top:19px;height:3px;border-radius:2px;background:#21262D"></div>
+        <div style="position:absolute;left:0;right:0;top:18px;height:4px;border-radius:2px;background:#23265F"></div>
         ${monthTicks}
-        <div id="scrubfill" style="position:absolute;left:0;top:18px;height:4px;border-radius:2px;background:#3FB950;width:100%;transform-origin:0 50%"></div>
+        <div id="scrubfill" style="position:absolute;left:0;top:18px;height:4px;border-radius:2px;background:#A5668B;width:100%;transform-origin:0 50%"></div>
       </div>
-      <div class="dt" id="scrubline" style="position:absolute;left:0;top:${geom.y - 14}px;width:2px;height:${600 - geom.y + 34}px;background:#58A6FF;pointer-events:none;">
-        <div style="position:absolute;left:-9px;bottom:-2px;width:20px;height:20px;border-radius:6px;background:#58A6FF;border:2px solid #0D1117"></div>
+      <div class="dt" id="scrubline" style="position:absolute;left:0;top:${geom.y - 14}px;width:2px;height:${600 - geom.y + 34}px;background:#F2D7EE;pointer-events:none;">
+        <div style="position:absolute;left:-10px;bottom:-3px;width:22px;height:22px;border-radius:7px;background:#F2D7EE;border:2.5px solid #69306D"></div>
       </div>
-      <div class="tx ia" style="position:absolute;left:${geom.x}px;top:668px;display:flex;gap:14px;align-items:center;pointer-events:auto;">
-        <button type="button" class="btn mag" id="replay-btn" data-testid="replay-btn" style="min-width:116px">▶ Replay</button>
-        <div style="display:flex;border:1px solid #30363D;border-radius:6px;overflow:hidden" id="speed-btns" data-testid="speed-btns">${speedBtnsHtml}</div>
-        <span class="lab" style="position:static;font-size:12px;color:#8B949E">Replay speed · drag the scrubber handle to inspect</span>
+      <div class="tx ia" style="position:absolute;left:${geom.x}px;top:666px;display:flex;gap:14px;align-items:center;pointer-events:auto;">
+        <button type="button" class="btn mag" id="replay-btn" data-testid="replay-btn" style="min-width:124px;min-height:42px;background:#181A4E;color:#F2D7EE;border:1.5px solid #A5668B;">▶ Replay</button>
+        <div style="display:flex;border:1.5px solid #A5668B;border-radius:8px;overflow:hidden" id="speed-btns" data-testid="speed-btns">${speedBtnsHtml}</div>
+        <span class="lab" style="position:static;font-size:12px;color:#D3BCC0">Replay speed · drag the scrubber handle to inspect</span>
       </div>
     `;
   }
@@ -198,8 +198,8 @@ export class ScrubBar {
     for (const btn of this.speedBtns) {
       const on = Number(btn.dataset.speed) === speed;
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      btn.style.background = on ? '#1F6FEB' : '#21262D';
-      btn.style.color = on ? '#FFFFFF' : '#E6EDF3';
+      btn.style.background = on ? '#69306D' : '#181A4E';
+      btn.style.color = '#F2D7EE';
     }
     this.callbacks.onLogEvent?.('explore.speed', speed);
   }
@@ -296,9 +296,9 @@ export class ScrubBar {
     const matching = v.txns.filter((t) => t.category === this.activeLens);
     const sumMinor = matching.reduce((acc, t) => acc + t.amount_minor, 0);
     if (sumMinor <= 0) return RGB_PALETTE.dim;
-    const catRgb = hexToRgb(CATEGORY_COLORS[this.activeLens] ?? '#F4F03A');
+    const catRgb = hexToRgb(CATEGORY_COLORS[this.activeLens] ?? '#F2D7EE');
     const q = Math.min(1, Math.sqrt(sumMinor / 6000));
-    return mixRgb(hexToRgb('#2A2A28'), catRgb, 0.35 + 0.65 * q);
+    return mixRgb(hexToRgb('#23265F'), catRgb, 0.35 + 0.65 * q);
   }
 
   public drawScrubPlayhead(geom: GridGeometry = GRID_PRESETS.explore): void {

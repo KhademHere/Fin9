@@ -1,6 +1,13 @@
 /**
- * GitHub Primer Dark Color System, Curated Chapter Palettes, Category Colors,
+ * Strict 5-Color Brand Palette System, Curated Chapter Palettes, Category Colors,
  * and WCAG 2.1 Contrast Verification Utilities.
+ *
+ * Brand Palette:
+ * - Pale Lavender (#F2D7EE): Primary light canvas, elevated surface fills, primary foreground on dark surfaces
+ * - Dusty Rose    (#D3BCC0): Secondary neutral surfaces, muted dividers, inactive tracks, hairline borders
+ * - Orchid Mauve  (#A5668B): Secondary interactive accents, focus indicators, active icons & subtle highlights
+ * - Deep Plum     (#69306D): Primary brand CTA buttons, active navigation indicators, strong visual anchors
+ * - Midnight Indigo (#0E103D): Primary headings, body text, strong icons on light surfaces, dark stage canvas
  */
 
 import type { Category } from '../../contracts/data.js';
@@ -8,31 +15,50 @@ import type { PaletteTheme } from '../../contracts/story.js';
 
 export type RGBTuple = [number, number, number];
 
+export const BRAND_PALETTE = {
+  paleLavender: '#F2D7EE',
+  dustyRose: '#D3BCC0',
+  orchidMauve: '#A5668B',
+  deepPlum: '#69306D',
+  midnightIndigo: '#0E103D',
+  // Subtle tint & shade derivatives strictly for borders, surfaces, and hover/active states
+  lavenderSurface: '#FAF1F9',
+  lavenderMuted: '#E9CBE4',
+  roseBorder: '#C5AAB0',
+  plumHover: '#552459',
+  plumActive: '#431A47',
+  indigoSurface: '#181A4E',
+  indigoElevated: '#23265F',
+  indigoBorder: '#353872',
+  mauveLight: '#C588AC',
+  mauveMist: '#D8A8C5',
+} as const;
+
 export const CORE_COLORS = {
-  ink: '#0D1117',
-  bone: '#E6EDF3',
-  paper: '#161B22',
-  ghostOnInk: '#161B22',
-  ghostOnBone: '#21262D',
-  emptyCell: '#161B22',
-  dimCell: '#0D1117',
-  quietCell: '#161B22',
-  ruleDark: '#30363D',
-  ruleLight: '#30363D',
-  mutedTextOnInk: '#8B949E',
-  mutedTextOnBone: '#8B949E',
-  solar: '#3FB950',
-  rose: '#FF9BCE',
-  olive: '#7EE787',
-  ember: '#F78166',
-  ochre: '#E3B341',
-  coral: '#FF7B72',
-  lavender: '#D2A8FF',
-  mint: '#56D364',
-  cobalt: '#58A6FF',
-  lime: '#7EE787',
-  cyan: '#79C0FF',
-  peach: '#FFA657',
+  ink: '#0E103D', // Midnight Indigo
+  bone: '#F2D7EE', // Pale Lavender
+  paper: '#D3BCC0', // Dusty Rose
+  ghostOnInk: '#181A4E',
+  ghostOnBone: '#E9CBE4',
+  emptyCell: '#1C1F54',
+  dimCell: '#151747',
+  quietCell: '#242761',
+  ruleDark: '#353872',
+  ruleLight: '#D3BCC0',
+  mutedTextOnInk: '#D3BCC0',
+  mutedTextOnBone: '#69306D',
+  solar: '#F2D7EE',
+  rose: '#D3BCC0',
+  olive: '#DFC7CB',
+  ember: '#D8A8C5',
+  ochre: '#E6C9DC',
+  coral: '#CF99B9',
+  lavender: '#EBD0E7',
+  mint: '#DFBCD4',
+  cobalt: '#C588AC',
+  lime: '#E2C2DD',
+  cyan: '#D9B6CD',
+  peach: '#E4C6D5',
 } as const;
 
 /**
@@ -115,8 +141,10 @@ export function meetsContrastAA(
 }
 
 /**
- * Category metadata and GitHub Primer high-contrast colors for all 17 canonical categories.
- * Every category color is chosen so that `getContrastRatio(color, '#0D1117') >= 4.5`.
+ * Category metadata and accessible brand-family tints for all 17 canonical categories.
+ * Every category color is strictly derived from Pale Lavender (#F2D7EE), Dusty Rose (#D3BCC0),
+ * and Orchid Mauve (#A5668B) tints, and verified to achieve >= 5.5:1 contrast against
+ * Midnight Indigo (#0E103D).
  */
 export interface CategoryMeta {
   id: Category;
@@ -128,23 +156,23 @@ export interface CategoryMeta {
 }
 
 export const CATEGORY_COLORS: Record<Category, string> = {
-  groceries: '#7EE787', // GitHub Bright Green
-  'eating out': '#FF7B72', // GitHub Coral Red
-  takeaway: '#FFA657', // GitHub Orange
-  coffee: '#E3B341', // GitHub Star Amber
-  transport: '#D2A8FF', // GitHub Merged Purple
-  travel: '#58A6FF', // GitHub Accent Blue
-  shopping: '#FF9BCE', // GitHub Sponsor Pink
-  fun: '#F2CC60', // GitHub Gold
-  subscriptions: '#79C0FF', // GitHub Sky Blue
-  bills: '#56D364', // GitHub Success Green
-  rent: '#79E4C1', // GitHub Mint Teal
-  health: '#3FB950', // GitHub Contribution Green
-  gifts: '#FFB4A2', // GitHub Soft Peach
-  fees: '#C9D1D9', // GitHub Neutral Light
-  savings: '#A5D6FF', // GitHub Ice Blue
-  transfers: '#8B949E', // GitHub Muted Grey
-  income: '#F78166', // GitHub Active Tab Coral
+  groceries: '#F2D7EE', // Pale Lavender
+  'eating out': '#D8A8C5', // Light Orchid
+  takeaway: '#E6C9DC', // Petal Lavender
+  coffee: '#D3BCC0', // Dusty Rose
+  transport: '#C588AC', // Soft Orchid Mauve
+  travel: '#CF99B9', // Orchid Mist
+  shopping: '#EBD0E7', // Soft Lavender
+  fun: '#DFBCD4', // Lilac Rose
+  subscriptions: '#C89BB8', // Muted Orchid
+  bills: '#DFC7CB', // Light Dusty Rose
+  rent: '#E2C2DD', // Blush Lavender
+  health: '#D9B6CD', // Rose Orchid
+  gifts: '#E4C6D5', // Pale Rose Tint
+  fees: '#CBB0B6', // Warm Dusty Rose
+  savings: '#F5E0F2', // Luminous Lavender
+  transfers: '#CCA3BC', // Dusty Orchid
+  income: '#BC7FA3', // Luminous Mauve
 };
 
 export const CATEGORY_LABELS: Record<Category, string> = {
@@ -185,14 +213,15 @@ export const CATEGORY_META: Record<Category, CategoryMeta> = Object.fromEntries(
 ) as Record<Category, CategoryMeta>;
 
 /**
- * 5-step GitHub Contribution Graph green intensity ramp (quiet -> peak).
+ * 5-step Brand Intensity Ramp on Midnight Indigo (#0E103D) stage:
+ * Empty/Quiet -> Deep Plum -> Orchid Mauve -> Dusty Rose -> Pale Lavender (Peak).
  */
 export const GRID_INTENSITY_STEPS_RGB: readonly RGBTuple[] = [
-  hexToRgb('#161B22'), // Step 0: Empty / Quiet
-  hexToRgb('#0E4429'), // Step 1: Low
-  hexToRgb('#006D32'), // Step 2: Medium
-  hexToRgb('#26A641'), // Step 3: High
-  hexToRgb('#39D353'), // Step 4: Peak
+  hexToRgb('#1C1F54'), // Step 0: Quiet / Empty cell on #0E103D
+  hexToRgb('#69306D'), // Step 1: Deep Plum (Low)
+  hexToRgb('#A5668B'), // Step 2: Orchid Mauve (Medium)
+  hexToRgb('#D3BCC0'), // Step 3: Dusty Rose (High)
+  hexToRgb('#F2D7EE'), // Step 4: Pale Lavender (Peak)
 ];
 
 export const GRID_INTENSITY_STEPS_HEX: readonly string[] = GRID_INTENSITY_STEPS_RGB.map(rgbToHex);
@@ -211,143 +240,144 @@ export function getIntensityBucket(spendMinor: number, p97Minor: number): 0 | 1 
 }
 
 /**
- * 9 Curated GitHub Primer Dark Palettes for Chapters.
- * Every foreground/background pair is verified to have WCAG contrast >= 4.5.
+ * 9 Curated Brand-Consistent Palettes for Chapters.
+ * Strictly anchored in #F2D7EE, #D3BCC0, #A5668B, #69306D, and #0E103D (+ subtle tints).
+ * Every foreground/background pair is verified to achieve WCAG AA/AAA contrast (>= 4.5:1).
  */
 export const PALETTES: Record<string, PaletteTheme> = {
   ink_solar: {
     id: 'ink_solar',
-    name: 'GitHub Green & Canvas',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#3FB950',
-    secondary: '#F78166',
-    muted: '#8B949E',
+    name: 'Midnight Indigo & Pale Lavender',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#F2D7EE',
+    secondary: '#D3BCC0',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#3FB950', fg: '#0D1117' },
-      secondary: { bg: '#58A6FF', fg: '#0D1117' },
-      tertiary: { bg: '#F78166', fg: '#0D1117' },
-      quaternary: { bg: '#D2A8FF', fg: '#0D1117' },
+      primary: { bg: '#F2D7EE', fg: '#0E103D' },
+      secondary: { bg: '#D3BCC0', fg: '#0E103D' },
+      tertiary: { bg: '#69306D', fg: '#F2D7EE' },
+      quaternary: { bg: '#D8A8C5', fg: '#0E103D' },
     },
   },
   solar_ember: {
     id: 'solar_ember',
-    name: 'GitHub Action & Coral',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#3FB950',
-    secondary: '#F78166',
-    muted: '#8B949E',
+    name: 'Deep Plum & Pale Lavender',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#D8A8C5',
+    secondary: '#D3BCC0',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#3FB950', fg: '#0D1117' },
-      secondary: { bg: '#F78166', fg: '#0D1117' },
-      tertiary: { bg: '#58A6FF', fg: '#0D1117' },
-      quaternary: { bg: '#D2A8FF', fg: '#0D1117' },
+      primary: { bg: '#F2D7EE', fg: '#0E103D' },
+      secondary: { bg: '#69306D', fg: '#F2D7EE' },
+      tertiary: { bg: '#D3BCC0', fg: '#0E103D' },
+      quaternary: { bg: '#DFBCD4', fg: '#0E103D' },
     },
   },
   ink_rose: {
     id: 'ink_rose',
-    name: 'GitHub Sponsor & Blue',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#FF9BCE',
-    secondary: '#3FB950',
-    muted: '#8B949E',
+    name: 'Dusty Rose & Midnight Indigo',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#D3BCC0',
+    secondary: '#F2D7EE',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#FF9BCE', fg: '#0D1117' },
-      secondary: { bg: '#3FB950', fg: '#0D1117' },
-      tertiary: { bg: '#56D364', fg: '#0D1117' },
-      quaternary: { bg: '#58A6FF', fg: '#0D1117' },
+      primary: { bg: '#D3BCC0', fg: '#0E103D' },
+      secondary: { bg: '#F2D7EE', fg: '#0E103D' },
+      tertiary: { bg: '#69306D', fg: '#F2D7EE' },
+      quaternary: { bg: '#E6C9DC', fg: '#0E103D' },
     },
   },
   paper_studio: {
     id: 'paper_studio',
-    name: 'GitHub README & Coral',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#F78166',
-    secondary: '#7EE787',
-    muted: '#8B949E',
+    name: 'Editorial Lavender Surface',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#EBD0E7',
+    secondary: '#D3BCC0',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#E6EDF3', fg: '#0D1117' },
-      secondary: { bg: '#F78166', fg: '#0D1117' },
-      tertiary: { bg: '#7EE787', fg: '#0D1117' },
-      quaternary: { bg: '#58A6FF', fg: '#0D1117' },
+      primary: { bg: '#F2D7EE', fg: '#0E103D' },
+      secondary: { bg: '#69306D', fg: '#F2D7EE' },
+      tertiary: { bg: '#D3BCC0', fg: '#0E103D' },
+      quaternary: { bg: '#D8A8C5', fg: '#0E103D' },
     },
   },
   olive_lime: {
     id: 'olive_lime',
-    name: 'Contribution Graph Ramp',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#7EE787',
-    secondary: '#3FB950',
-    muted: '#8B949E',
+    name: 'Lavender Cadence Ramp',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#DFC7CB',
+    secondary: '#F2D7EE',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#7EE787', fg: '#0D1117' },
-      secondary: { bg: '#3FB950', fg: '#0D1117' },
-      tertiary: { bg: '#E3B341', fg: '#0D1117' },
-      quaternary: { bg: '#56D364', fg: '#0D1117' },
+      primary: { bg: '#F2D7EE', fg: '#0E103D' },
+      secondary: { bg: '#D3BCC0', fg: '#0E103D' },
+      tertiary: { bg: '#69306D', fg: '#F2D7EE' },
+      quaternary: { bg: '#E2C2DD', fg: '#0E103D' },
     },
   },
   lavender_night: {
     id: 'lavender_night',
-    name: 'Merged Purple & Pink',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#D2A8FF',
-    secondary: '#FF9BCE',
-    muted: '#8B949E',
+    name: 'Orchid Mist & Deep Plum',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#CF99B9',
+    secondary: '#F2D7EE',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#D2A8FF', fg: '#0D1117' },
-      secondary: { bg: '#FF9BCE', fg: '#0D1117' },
-      tertiary: { bg: '#3FB950', fg: '#0D1117' },
-      quaternary: { bg: '#FF7B72', fg: '#0D1117' },
+      primary: { bg: '#DFBCD4', fg: '#0E103D' },
+      secondary: { bg: '#69306D', fg: '#F2D7EE' },
+      tertiary: { bg: '#F2D7EE', fg: '#0E103D' },
+      quaternary: { bg: '#D3BCC0', fg: '#0E103D' },
     },
   },
   cobalt_bone: {
     id: 'cobalt_bone',
-    name: 'Primer Blue & Canvas',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#58A6FF',
-    secondary: '#3FB950',
-    muted: '#8B949E',
+    name: 'Indigo Anchor & Lavender',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#C588AC',
+    secondary: '#F2D7EE',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#58A6FF', fg: '#0D1117' },
-      secondary: { bg: '#E6EDF3', fg: '#0D1117' },
-      tertiary: { bg: '#3FB950', fg: '#0D1117' },
-      quaternary: { bg: '#56D364', fg: '#0D1117' },
+      primary: { bg: '#D8A8C5', fg: '#0E103D' },
+      secondary: { bg: '#F2D7EE', fg: '#0E103D' },
+      tertiary: { bg: '#69306D', fg: '#F2D7EE' },
+      quaternary: { bg: '#D3BCC0', fg: '#0E103D' },
     },
   },
   crimson_ink: {
     id: 'crimson_ink',
-    name: 'Diff Coral & Star Gold',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#FF7B72',
-    secondary: '#E3B341',
-    muted: '#8B949E',
+    name: 'Plum Peak & Dusty Rose',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#E4C6D5',
+    secondary: '#D3BCC0',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#FF7B72', fg: '#0D1117' },
-      secondary: { bg: '#E3B341', fg: '#0D1117' },
-      tertiary: { bg: '#3FB950', fg: '#0D1117' },
-      quaternary: { bg: '#E6EDF3', fg: '#0D1117' },
+      primary: { bg: '#69306D', fg: '#F2D7EE' },
+      secondary: { bg: '#F2D7EE', fg: '#0E103D' },
+      tertiary: { bg: '#D3BCC0', fg: '#0E103D' },
+      quaternary: { bg: '#D9B6CD', fg: '#0E103D' },
     },
   },
   mint_obsidian: {
     id: 'mint_obsidian',
-    name: 'Success Mint & Slate',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#56D364',
-    secondary: '#58A6FF',
-    muted: '#8B949E',
+    name: 'Soft Lavender & Indigo',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#E6C9DC',
+    secondary: '#D3BCC0',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#56D364', fg: '#0D1117' },
-      secondary: { bg: '#58A6FF', fg: '#0D1117' },
-      tertiary: { bg: '#D2A8FF', fg: '#0D1117' },
-      quaternary: { bg: '#F78166', fg: '#0D1117' },
+      primary: { bg: '#F2D7EE', fg: '#0E103D' },
+      secondary: { bg: '#D3BCC0', fg: '#0E103D' },
+      tertiary: { bg: '#69306D', fg: '#F2D7EE' },
+      quaternary: { bg: '#C89BB8', fg: '#0E103D' },
     },
   },
 };

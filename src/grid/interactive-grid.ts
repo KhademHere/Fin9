@@ -24,23 +24,23 @@ export const GRID_PRESETS: Record<
 };
 
 export const CATEGORY_COLORS: Record<Category, string> = {
-  groceries: '#7EE787',
-  'eating out': '#FF7B72',
-  takeaway: '#FFA657',
-  coffee: '#E3B341',
-  transport: '#D2A8FF',
-  travel: '#58A6FF',
-  shopping: '#FF9BCE',
-  bills: '#56D364',
-  subscriptions: '#79C0FF',
-  health: '#3FB950',
-  fun: '#F2CC60',
-  gifts: '#FFB4A2',
-  rent: '#79E4C1',
-  fees: '#C9D1D9',
-  savings: '#A5D6FF',
-  transfers: '#8B949E',
-  income: '#F78166',
+  groceries: '#F2D7EE',
+  'eating out': '#D8A8C5',
+  takeaway: '#E6C9DC',
+  coffee: '#D3BCC0',
+  transport: '#C588AC',
+  travel: '#CF99B9',
+  shopping: '#EBD0E7',
+  bills: '#DFC7CB',
+  subscriptions: '#C89BB8',
+  health: '#D9B6CD',
+  fun: '#DFBCD4',
+  gifts: '#E4C6D5',
+  rent: '#E2C2DD',
+  fees: '#CBB0B6',
+  savings: '#F5E0F2',
+  transfers: '#CCA3BC',
+  income: '#BC7FA3',
 };
 
 export const DISPLAY_CATEGORIES: readonly { key: Category; label: string; color: string }[] = [
@@ -171,23 +171,23 @@ export interface RingVisual {
 }
 
 export const RGB_PALETTE = {
-  ink: hexToRgb('#0D1117'),
-  bone: hexToRgb('#E6EDF3'),
-  c1: hexToRgb('#39D353'),
-  c2: hexToRgb('#58A6FF'),
-  c3: hexToRgb('#26A641'),
-  c4: hexToRgb('#F78166'),
-  lav: hexToRgb('#D2A8FF'),
-  empty: hexToRgb('#161B22'),
-  dim: hexToRgb('#0D1117'),
+  ink: hexToRgb('#0E103D'),
+  bone: hexToRgb('#F2D7EE'),
+  c1: hexToRgb('#F2D7EE'),
+  c2: hexToRgb('#D3BCC0'),
+  c3: hexToRgb('#A5668B'),
+  c4: hexToRgb('#D8A8C5'),
+  lav: hexToRgb('#EBD0E7'),
+  empty: hexToRgb('#1C1F54'),
+  dim: hexToRgb('#151747'),
 };
 
 export const SPEND_STEPS_RGB: readonly RGB[] = [
-  hexToRgb('#161B22'),
-  hexToRgb('#0E4429'),
-  hexToRgb('#006D32'),
-  hexToRgb('#26A641'),
-  hexToRgb('#39D353'),
+  hexToRgb('#1C1F54'),
+  hexToRgb('#69306D'),
+  hexToRgb('#A5668B'),
+  hexToRgb('#D3BCC0'),
+  hexToRgb('#F2D7EE'),
 ];
 
 const MONTH_NAMES = [
@@ -810,7 +810,7 @@ export class InteractiveGrid {
           return {
             key: cat,
             label,
-            color: CATEGORY_COLORS[cat] ?? '#F4F03A',
+            color: CATEGORY_COLORS[cat] ?? '#F2D7EE',
           };
         });
       if (active.length > 0) {
@@ -852,13 +852,13 @@ export class InteractiveGrid {
         seenMonths.add(v.month);
         const col = v.day.week_index ?? Math.floor((i + firstWeekday) / 7);
         const x = geom.x + col * geom.p;
-        html += `<div class="lab dt" style="position:absolute;left:${x}px;top:${geom.y - 25}px;font-size:${geom.p < 26 ? 11 : 12}px">${MONTH_UPPER[v.month]}</div>`;
+        html += `<div class="lab dt" style="position:absolute;left:${x}px;top:${geom.y - 25}px;font-size:${geom.p < 26 ? 11 : 12}px;color:#F2D7EE">${MONTH_UPPER[v.month]}</div>`;
       }
     });
 
     if (opts.dows !== false) {
       'MTWTFSS'.split('').forEach((ch, r) => {
-        html += `<div class="lab dt" style="position:absolute;left:${geom.x - 24}px;top:${geom.y + r * geom.p + geom.c / 2 - 9}px;font-size:11px;color:#8B949E">${ch}</div>`;
+        html += `<div class="lab dt" style="position:absolute;left:${geom.x - 24}px;top:${geom.y + r * geom.p + geom.c / 2 - 9}px;font-size:11px;color:#D3BCC0">${ch}</div>`;
       });
     }
 
@@ -870,7 +870,7 @@ export class InteractiveGrid {
         const isPay = v.day.is_payday;
         const w = isPay ? 2 : 1;
         const h = isPay ? 22 : isMonthStart ? 14 : 6;
-        const fill = isPay ? '#F78166' : '#8B949E';
+        const fill = isPay ? '#F2D7EE' : '#D3BCC0';
         const op = isPay || isMonthStart ? '' : 'opacity="0.45"';
         rects += `<rect x="${x}" y="0" width="${w}" height="${h}" fill="${fill}" ${op}/>`;
       });
@@ -881,22 +881,22 @@ export class InteractiveGrid {
       const y = geom.y + H + (opts.ribbon ? 56 : 22);
       const stepSwatches = SPEND_STEPS_RGB.map(
         (c) =>
-          `<i style="display:inline-block;width:13px;height:13px;border-radius:2px;border:1px solid rgba(240,246,252,0.08);background:rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})"></i>`
+          `<i style="display:inline-block;width:13px;height:13px;border-radius:3px;border:1px solid rgba(242,215,238,0.22);background:rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})"></i>`
       ).join('');
       const milestoneDisplay = (this.milestoneLabel || 'Payday').toUpperCase();
       const activeCats = this.getActiveDisplayCategories(8);
       const catLegendItems = activeCats
         .map(
           (c) =>
-            `<span style="display:inline-flex;gap:5px;align-items:center"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c.color}"></i>${c.label}</span>`
+            `<span style="display:inline-flex;gap:5px;align-items:center"><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${c.color}"></i>${c.label}</span>`
         )
         .join('');
-      html += `<div class="lab dt" style="position:absolute;left:${geom.x}px;top:${y}px;font-size:12px;color:#8B949E;display:flex;gap:18px;align-items:center;white-space:nowrap">
-        <span style="display:flex;gap:4px;align-items:center">LESS&nbsp;${stepSwatches}&nbsp;MORE</span>
-        <span data-milestone-label="${this.milestoneLabel}" style="display:flex;gap:7px;align-items:center"><i style="display:inline-block;width:13px;height:13px;border-radius:2px;background:#F78166"></i>${milestoneDisplay}</span>
+      html += `<div class="lab dt" style="position:absolute;left:${geom.x}px;top:${y}px;font-size:12px;color:#D3BCC0;display:flex;gap:18px;align-items:center;white-space:nowrap">
+        <span style="display:flex;gap:4px;align-items:center">QUIET&nbsp;${stepSwatches}&nbsp;PEAK</span>
+        <span data-milestone-label="${this.milestoneLabel}" style="display:flex;gap:7px;align-items:center"><i style="display:inline-block;width:13px;height:13px;border-radius:3px;background:#D8A8C5"></i>${milestoneDisplay}</span>
         <span>1 SQUARE = 1 DAY · MONDAY ON TOP${opts.note ? ' · ' + opts.note.toUpperCase() : ''}</span>
       </div>
-      <div class="lab dt" data-testid="grid-category-legend" style="position:absolute;left:${geom.x}px;top:${y + 22}px;font-size:10px;color:#8B949E;display:flex;gap:14px;align-items:center;white-space:nowrap">
+      <div class="lab dt" data-testid="grid-category-legend" style="position:absolute;left:${geom.x}px;top:${y + 22}px;font-size:10px;color:#D3BCC0;display:flex;gap:14px;align-items:center;white-space:nowrap">
         ${catLegendItems}
       </div>`;
     }
@@ -1011,7 +1011,7 @@ export class InteractiveGrid {
         highlighted.sort((a, b) => a[0].hov - b[0].hov);
         for (const [v, z] of highlighted) {
           const rad = Math.max(2, z * 0.16);
-          ctx.fillStyle = '#0D1117';
+          ctx.fillStyle = '#0E103D';
           if (typeof ctx.roundRect === 'function') {
             ctx.beginPath();
             ctx.roundRect(v.x - z / 2 - 2, v.y - z / 2 - 2, z + 4, z + 4, rad + 1);
@@ -1115,7 +1115,7 @@ export class InteractiveGrid {
   private drawLensBracket(): void {
     const ctx = this.ctx;
     ctx.globalAlpha = this.lensBracketAlpha;
-    ctx.strokeStyle = '#F4F03A';
+    ctx.strokeStyle = '#F2D7EE';
     ctx.lineWidth = 1.5;
     const x = 2 * 174.5 + 2;
     const y = 30 * 13.5 - 2;
@@ -1169,7 +1169,7 @@ export class InteractiveGrid {
         ctx.lineTo(x + h, y + h);
       }
     }
-    ctx.strokeStyle = '#58A6FF';
+    ctx.strokeStyle = '#F2D7EE';
     ctx.lineWidth = 2.5;
     ctx.setLineDash([9, 6]);
     ctx.lineDashOffset = -this.clockSec * 48;

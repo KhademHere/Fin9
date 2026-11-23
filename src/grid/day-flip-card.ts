@@ -46,7 +46,7 @@ export class DayFlipCard {
     this.backEl = document.createElement('div');
     this.backEl.className = 'b';
     this.backEl.style.cssText =
-      'position:absolute;inset:0;border-radius:6px;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg);background:#161B22;color:#E6EDF3;padding:20px 22px;overflow:hidden;border:1px solid #30363D;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(1,4,9,0.72);';
+      'position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg);background:#FAF1F9;color:#0E103D;padding:22px 24px;overflow:hidden;border:1.5px solid #A5668B;display:flex;flex-direction:column;box-shadow:0 18px 40px rgba(14,16,61,0.48);';
 
     this.innerEl.appendChild(this.frontEl);
     this.innerEl.appendChild(this.backEl);
@@ -93,39 +93,39 @@ export class DayFlipCard {
       visibleTxns.length > 0
         ? visibleTxns
             .map((t) => {
-              const swatchColor = CATEGORY_COLORS[t.category] ?? '#F4F03A';
+              const swatchColor = CATEGORY_COLORS[t.category] ?? '#A5668B';
               const amtStr = formatMoneyMinor(t.amount_minor, {
                 showCents: true,
                 prefix: '',
               });
-              return `<div class="rc rr" style="font:500 13.5px/1 'JetBrains Mono',monospace;display:flex;gap:8px;padding:7px 0;align-items:baseline;color:#E6EDF3;">
-                <i class="sw" style="width:9px;height:9px;border-radius:50%;display:inline-block;flex:none;background:${swatchColor}"></i>
-                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px">${this.escapeHtml(t.merchant)}</span>
-                <span style="font-size:10px;color:#8B949E;text-transform:uppercase">${this.escapeHtml(t.category)}</span>
-                <span class="ld" style="flex:1;border-bottom:1px dotted #30363D;transform:translateY(-3px)"></span>
-                <span>${amtStr}</span>
+              return `<div class="rc rr" style="font:500 13.5px/1.2 'JetBrains Mono',monospace;display:flex;gap:8px;padding:7px 0;align-items:baseline;color:#0E103D;">
+                <i class="sw" style="width:9px;height:9px;border-radius:3px;border:1px solid #69306D;display:inline-block;flex:none;background:${swatchColor}"></i>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px;font-weight:600">${this.escapeHtml(t.merchant)}</span>
+                <span style="font-size:10.5px;color:#69306D;text-transform:uppercase">${this.escapeHtml(t.category)}</span>
+                <span class="ld" style="flex:1;border-bottom:1px dotted #A5668B;transform:translateY(-3px)"></span>
+                <span style="font-weight:700">${amtStr}</span>
               </div>`;
             })
             .join('')
-        : `<div class="rc rr" style="font:500 13.5px/1.4 'JetBrains Mono',monospace;padding:12px 0;color:#8B949E">No discretionary purchases on this day.</div>`;
+        : `<div class="rc rr" style="font:500 13.5px/1.45 'Plus Jakarta Sans',sans-serif;padding:12px 0;color:#69306D">No discretionary purchases on this day.</div>`;
 
     const moreHtml =
       txns.length > visibleTxns.length
-        ? `<div class="rc rr" style="font:500 12px/1 'JetBrains Mono',monospace;color:#8B949E;padding-top:4px">+ ${txns.length - visibleTxns.length} more in Receipts</div>`
+        ? `<div class="rc rr" style="font:500 12px/1.2 'JetBrains Mono',monospace;color:#69306D;padding-top:4px">+ ${txns.length - visibleTxns.length} more in Receipts</div>`
         : '';
 
     this.backEl.innerHTML = `
-      <div class="lab" style="position:static;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#8B949E">
-        <span style="color:#E6EDF3;font-weight:600">${dayLabel.toUpperCase()}${dayVisual.day.is_payday ? ' · PAYDAY' : ''}</span>
+      <div class="lab" style="position:static;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#69306D">
+        <span style="color:#0E103D;font-weight:700">${dayLabel.toUpperCase()}${dayVisual.day.is_payday ? ' · PAYDAY' : ''}</span>
         <div style="display:flex;gap:10px;align-items:center">
           <span>${txns.length} ITEM${txns.length === 1 ? '' : 'S'}</span>
-          <button type="button" data-action="close-flip" aria-label="Close day card" style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600;padding:2px 7px;border-radius:6px;border:1px solid #30363D;background:#21262D;color:#E6EDF3;cursor:pointer;pointer-events:auto;">×</button>
+          <button type="button" data-action="close-flip" aria-label="Close day card" style="font-family:'Plus Jakarta Sans',sans-serif;font-size:16px;font-weight:700;min-width:36px;min-height:36px;border-radius:8px;border:1.5px solid #A5668B;background:#F2D7EE;color:#0E103D;cursor:pointer;pointer-events:auto;">×</button>
         </div>
       </div>
       <div style="margin-top:12px;flex:1;overflow:hidden">${rowsHtml}${moreHtml}</div>
-      <div class="rc rr" style="font:600 14px/1 'JetBrains Mono',monospace;display:flex;gap:8px;border-top:1px solid #30363D;margin-top:8px;padding-top:12px;align-items:center;justify-content:space-between;color:#E6EDF3">
+      <div class="rc rr" style="font:600 14px/1.2 'JetBrains Mono',monospace;display:flex;gap:12px;border-top:1.5px solid #D3BCC0;margin-top:8px;padding-top:12px;align-items:center;justify-content:space-between;color:#0E103D">
         <span>TOTAL · ${this.escapeHtml(this.currencySymbol)}${totalFormatted}</span>
-        <button type="button" data-action="open-day-receipts" style="font-family:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:6px;background:#238636;color:#FFFFFF;border:1px solid rgba(240,246,252,0.12);cursor:pointer;pointer-events:auto;">Receipts (${dayVisual.day.txn_ids.length})</button>
+        <button type="button" data-action="open-day-receipts" style="font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:700;min-height:40px;padding:8px 16px;border-radius:8px;background:#69306D;color:#F2D7EE;border:1.5px solid #69306D;cursor:pointer;pointer-events:auto;">Receipts (${dayVisual.day.txn_ids.length})</button>
       </div>
     `;
 

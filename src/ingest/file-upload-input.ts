@@ -90,7 +90,7 @@ function escapeHtml(str: string): string {
 }
 
 /**
- * GitHub-styled File Input Component for uploading CSV or Excel (.xlsx / .xls) files,
+ * Accessible File Input Component for uploading CSV or Excel (.xlsx / .xls) files,
  * displaying the uploaded file name(s) & metadata, and preparing them for data processing.
  */
 export class FileUploadInput {
@@ -156,7 +156,9 @@ export class FileUploadInput {
    * Accepts a `FileList` or `File[]`, validates extensions, reads & unpacks CSV/Excel sheets
    * via `readBrowserFiles`, displays the selected file name(s), and prepares the payload for processing.
    */
-  public async handleSelectedFiles(fileList: FileList | File[] | null): Promise<PreparedUploadPayload | null> {
+  public async handleSelectedFiles(
+    fileList: FileList | File[] | null
+  ): Promise<PreparedUploadPayload | null> {
     if (!fileList || fileList.length === 0 || this.busy) return null;
 
     const files = Array.from(fileList);
@@ -224,7 +226,7 @@ export class FileUploadInput {
 
     const selectedFilesHtml = payload
       ? `
-        <div class="gh-file-staged-list" id="byo-selected-files" data-testid="selected-files-list">
+        <div class="fs-file-staged-list" id="byo-selected-files" data-testid="selected-files-list">
           ${payload.summaries
             .map((item, idx) => {
               const formatLabel =
@@ -243,29 +245,37 @@ export class FileUploadInput {
                 .join(' · ');
 
               return `
-                <div class="gh-file-row" data-testid="uploaded-file-row-${idx}">
-                  <div class="gh-file-row-main">
-                    <svg class="gh-file-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                      <path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/>
+                <div class="fs-file-row" data-testid="uploaded-file-row-${idx}">
+                  <div class="fs-file-row-main">
+                    <svg class="fs-file-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                      <polyline points="14 2 14 8 20 8" />
+                      <line x1="8" y1="13" x2="16" y2="13" />
+                      <line x1="8" y1="17" x2="13" y2="17" />
                     </svg>
-                    <div class="gh-file-row-text">
-                      <div class="gh-file-name" ${idx === 0 ? 'id="byo-selected-filename" data-testid="uploaded-file-name"' : ''}>${escapeHtml(item.fileName)}</div>
-                      <div class="gh-file-meta">${escapeHtml(detailParts)}</div>
+                    <div class="fs-file-row-text">
+                      <div class="fs-file-name" ${idx === 0 ? 'id="byo-selected-filename" data-testid="uploaded-file-name"' : ''}>${escapeHtml(item.fileName)}</div>
+                      <div class="fs-file-meta">${escapeHtml(detailParts)}</div>
                     </div>
                   </div>
-                  <span class="gh-file-ready-label" data-testid="file-ready-status">Ready for processing</span>
+                  <span class="fs-file-ready-label" data-testid="file-ready-status">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    <span>Ready for processing</span>
+                  </span>
                 </div>
               `;
             })
             .join('')}
-          <div class="gh-file-actions">
-            <button type="button" class="gh-btn gh-btn-primary" id="byo-process-file-btn" data-testid="process-uploaded-file-btn" ${this.busy ? 'disabled' : ''}>
+          <div class="fs-file-actions">
+            <button type="button" class="fs-btn fs-btn-primary" id="byo-process-file-btn" data-testid="process-uploaded-file-btn" ${this.busy ? 'disabled' : ''}>
               ${this.busy ? 'Processing…' : 'Process dataset'}
             </button>
-            <button type="button" class="gh-btn" id="byo-browse-file-btn" data-testid="replace-uploaded-file-btn" ${this.busy ? 'disabled' : ''}>
+            <button type="button" class="fs-btn fs-btn-secondary" id="byo-browse-file-btn" data-testid="replace-uploaded-file-btn" ${this.busy ? 'disabled' : ''}>
               Replace file
             </button>
-            <button type="button" class="gh-btn gh-btn-subtle" id="byo-clear-file-btn" data-testid="clear-uploaded-file-btn" ${this.busy ? 'disabled' : ''}>
+            <button type="button" class="fs-btn fs-btn-destructive" id="byo-clear-file-btn" data-testid="clear-uploaded-file-btn" ${this.busy ? 'disabled' : ''}>
               Remove
             </button>
           </div>
@@ -274,34 +284,51 @@ export class FileUploadInput {
       : '';
 
     const errorHtml = this.errorMessage
-      ? `<div class="gh-flash gh-flash-error" id="byo-file-error" data-testid="file-upload-error" role="alert">${escapeHtml(this.errorMessage)}</div>`
+      ? `
+        <div class="fs-alert" id="byo-file-error" data-testid="file-upload-error" role="alert">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span>${escapeHtml(this.errorMessage)}</span>
+        </div>
+      `
       : '';
 
     const dropzoneTitle = this.preparing
       ? 'Preparing file for processing…'
       : payload
         ? `${payload.summaries.length === 1 ? payload.primaryFileName : `${payload.summaries.length} files staged`} — drop another file to replace`
-        : 'Drag CSV or Excel files here to upload';
+        : 'Drag and drop a CSV or Excel file here';
 
     const dropzoneSub = payload
-      ? `${formatFileSizeBytes(payload.totalBytes)} staged · click to choose a different .csv, .xlsx, or .xls file`
-      : 'Or choose a file from your computer (.csv, .xlsx, .xls)';
+      ? `${formatFileSizeBytes(payload.totalBytes)} staged · click or press Enter to choose another .csv, .xlsx, or .xls file`
+      : 'Or click to browse from your computer · supports .csv, .xlsx, and .xls';
 
     this.containerEl.innerHTML = `
-      <div class="gh-upload-box" data-testid="file-upload-component">
+      <div class="fs-upload-box" data-testid="file-upload-component">
+        <div>
+          <label class="fs-field-label" for="byo-file-input">Upload financial ledger (CSV or Excel)</label>
+          <p class="fs-field-hint">Your file is staged and validated locally before generating your interactive summary.</p>
+        </div>
         <div
           id="byo-file-dropzone"
           data-testid="byo-file-dropzone"
-          class="gh-dropzone ${payload ? 'is-staged' : ''}"
+          class="fs-dropzone ${payload ? 'is-staged' : ''}"
           role="button"
           tabindex="0"
           aria-label="Upload a CSV or Excel file"
         >
-          <svg class="gh-dropzone-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M4.75 17.25a.75.75 0 0 1 .75.75v2.25c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V18a.75.75 0 0 1 1.5 0v2.25A1.75 1.75 0 0 1 18.25 22H5.75A1.75 1.75 0 0 1 4 20.25V18a.75.75 0 0 1 .75-.75Zm7.78-14.53a.75.75 0 0 0-1.06 0l-5.25 5.25a.749.749 0 0 0 .326 1.275.749.749 0 0 0 .734-.215l3.97-3.97v11.19a.75.75 0 0 0 1.5 0V5.06l3.97 3.97a.749.749 0 0 0 1.275-.326.749.749 0 0 0-.215-.734l-5.25-5.25Z"/>
-          </svg>
-          <div class="gh-dropzone-title">${escapeHtml(dropzoneTitle)}</div>
-          <div class="gh-dropzone-sub">${escapeHtml(dropzoneSub)}</div>
+          <span class="fs-dropzone-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </span>
+          <div class="fs-dropzone-title">${escapeHtml(dropzoneTitle)}</div>
+          <div class="fs-dropzone-sub">${escapeHtml(dropzoneSub)}</div>
         </div>
         <input
           type="file"

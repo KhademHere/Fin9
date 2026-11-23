@@ -4,7 +4,7 @@
  */
 
 export const FONT_FAMILIES = {
-  display: "'Inter Tight', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+  display: "'Plus Jakarta Sans', 'Inter Tight', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
   mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
 } as const;
 

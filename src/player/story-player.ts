@@ -57,60 +57,60 @@ export type CustomAskExecutor = (question: string) => Promise<AskQueryResult> | 
 const DEFAULT_PALETTES: Record<string, PaletteTheme> = {
   ink_solar: {
     id: 'ink_solar',
-    name: 'GitHub Green',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#3FB950',
-    secondary: '#58A6FF',
-    muted: '#8B949E',
+    name: 'Midnight Indigo & Pale Lavender',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#F2D7EE',
+    secondary: '#D3BCC0',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#3FB950', fg: '#0D1117' },
-      secondary: { bg: '#58A6FF', fg: '#0D1117' },
-      tertiary: { bg: '#F78166', fg: '#0D1117' },
-      quaternary: { bg: '#BC8CFF', fg: '#0D1117' },
+      primary: { bg: '#F2D7EE', fg: '#0E103D' },
+      secondary: { bg: '#D3BCC0', fg: '#0E103D' },
+      tertiary: { bg: '#69306D', fg: '#F2D7EE' },
+      quaternary: { bg: '#D8A8C5', fg: '#0E103D' },
     },
   },
   solar_ember: {
     id: 'solar_ember',
-    name: 'GitHub Coral',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#F78166',
-    secondary: '#3FB950',
-    muted: '#8B949E',
+    name: 'Deep Plum & Pale Lavender',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#D8A8C5',
+    secondary: '#D3BCC0',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#3FB950', fg: '#0D1117' },
-      secondary: { bg: '#F78166', fg: '#0D1117' },
-      tertiary: { bg: '#58A6FF', fg: '#0D1117' },
-      quaternary: { bg: '#BC8CFF', fg: '#0D1117' },
+      primary: { bg: '#F2D7EE', fg: '#0E103D' },
+      secondary: { bg: '#69306D', fg: '#F2D7EE' },
+      tertiary: { bg: '#D3BCC0', fg: '#0E103D' },
+      quaternary: { bg: '#DFBCD4', fg: '#0E103D' },
     },
   },
   ink_rose: {
     id: 'ink_rose',
-    name: 'GitHub Blue',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#58A6FF',
-    secondary: '#3FB950',
-    muted: '#8B949E',
+    name: 'Dusty Rose & Midnight Indigo',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#D3BCC0',
+    secondary: '#F2D7EE',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#58A6FF', fg: '#0D1117' },
-      secondary: { bg: '#3FB950', fg: '#0D1117' },
-      tertiary: { bg: '#79C0FF', fg: '#0D1117' },
+      primary: { bg: '#D3BCC0', fg: '#0E103D' },
+      secondary: { bg: '#F2D7EE', fg: '#0E103D' },
+      tertiary: { bg: '#69306D', fg: '#F2D7EE' },
     },
   },
   paper_studio: {
     id: 'paper_studio',
-    name: 'GitHub Primer Surface',
-    bg: '#0D1117',
-    fg: '#E6EDF3',
-    accent: '#E6EDF3',
-    secondary: '#F78166',
-    muted: '#8B949E',
+    name: 'Editorial Lavender Surface',
+    bg: '#0E103D',
+    fg: '#F2D7EE',
+    accent: '#EBD0E7',
+    secondary: '#D3BCC0',
+    muted: '#D3BCC0',
     blocks: {
-      primary: { bg: '#E6EDF3', fg: '#0D1117' },
-      secondary: { bg: '#F78166', fg: '#0D1117' },
-      tertiary: { bg: '#56D364', fg: '#0D1117' },
+      primary: { bg: '#F2D7EE', fg: '#0E103D' },
+      secondary: { bg: '#69306D', fg: '#F2D7EE' },
+      tertiary: { bg: '#D3BCC0', fg: '#0E103D' },
     },
   },
 };
@@ -274,116 +274,124 @@ export class StoryPlayer {
     style.id = 'sam-2025-player-styles';
     style.textContent = `
       :root {
-        --ink: #0D1117;
-        --bone: #E6EDF3;
-        --paper: #161B22;
-        --gh-canvas: #0D1117;
-        --gh-inset: #010409;
-        --gh-subtle: #161B22;
-        --gh-overlay: #21262D;
-        --gh-border: #30363D;
-        --gh-border-muted: #21262D;
-        --gh-fg: #E6EDF3;
-        --gh-fg-muted: #8B949E;
-        --gh-fg-subtle: #6E7681;
-        --gh-green: #238636;
-        --gh-green-hover: #2EA043;
-        --gh-green-bright: #3FB950;
-        --gh-blue: #58A6FF;
-        --gh-blue-emphasis: #1F6FEB;
-        --gh-orange: #F78166;
-        --gh-red: #F85149;
-        --c1: #3FB950;
-        --c2: #58A6FF;
-        --c3: #2EA043;
-        --c4: #F78166;
-        --c5: #D29922;
-        --c6: #F85149;
-        --lav: #BC8CFF;
-        --mint: #56D364;
-        --blue: #79C0FF;
-        --ghost: #161B22;
+        --brand-lavender: #F2D7EE;
+        --brand-rose: #D3BCC0;
+        --brand-mauve: #A5668B;
+        --brand-plum: #69306D;
+        --brand-indigo: #0E103D;
+        --surface-canvas: #F2D7EE;
+        --surface-elevated: #FAF1F9;
+        --surface-subtle: #E9CBE4;
+        --border-hairline: #D3BCC0;
+        --border-strong: #A5668B;
+        --cta-primary-bg: #69306D;
+        --cta-primary-hover: #552459;
+        --cta-primary-active: #431A47;
+        --cta-primary-fg: #F2D7EE;
+        --stage-canvas: #0E103D;
+        --stage-surface: #181A4E;
+        --stage-elevated: #23265F;
+        --stage-border: #353872;
+        --ink: #0E103D;
+        --bone: #F2D7EE;
+        --paper: #D3BCC0;
+        --c1: #F2D7EE;
+        --c2: #D3BCC0;
+        --c3: #E6C9DC;
+        --c4: #D8A8C5;
+        --c5: #DFBCD4;
+        --c6: #CF99B9;
+        --lav: #EBD0E7;
+        --mint: #DFC7CB;
+        --blue: #C588AC;
+        --ghost: #181A4E;
       }
       * { box-sizing: border-box; margin: 0; padding: 0; }
-      html, body { background: var(--gh-canvas); color: var(--gh-fg); overflow: hidden; width: 100vw; height: 100vh; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter Tight', 'Noto Sans', Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
-      #app { width: 100vw; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: var(--gh-canvas); }
+      html, body { background: var(--surface-canvas); color: var(--brand-indigo); overflow: hidden; width: 100vw; height: 100vh; font-family: 'Plus Jakarta Sans', 'Inter Tight', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+      #app { width: 100vw; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: var(--surface-canvas); }
       button, input { font: inherit; color: inherit; background: none; border: 0; }
       button { cursor: pointer; }
-      .mono, .lab { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
-      .lab { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500; line-height: 1.45; }
+      button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible, [role="button"]:focus-visible { outline: 2.5px solid var(--brand-mauve); outline-offset: 2px; box-shadow: 0 0 0 4px rgba(14, 16, 61, 0.16); }
+      .mono, .lab { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+      .lab { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; line-height: 1.45; }
 
-      /* GitHub Global + Repository Header */
-      #bar { position: relative; z-index: 40; display: flex; flex-direction: column; width: 100%; background: var(--gh-inset); color: var(--gh-fg); border-bottom: 1px solid var(--gh-border); flex-shrink: 0; }
-      .gh-header-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 20px 8px; flex-wrap: nowrap; min-height: 48px; }
-      .gh-repo-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
-      .gh-octocat { color: var(--gh-fg); flex-shrink: 0; display: inline-flex; align-items: center; }
-      .gh-breadcrumb { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
-      .gh-breadcrumb-owner { color: var(--gh-fg-muted); font-weight: 400; }
-      .gh-breadcrumb-slash { color: var(--gh-fg-subtle); }
-      #bar-brand-title { font-weight: 600; font-size: 14px; color: var(--gh-fg); letter-spacing: -0.01em; }
-      #bar-brand-sub { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--gh-fg-muted); margin-left: 8px; white-space: nowrap; }
-      .gh-header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      /* 3-Zone Top Bar */
+      #bar { position: relative; z-index: 40; width: 100%; background: var(--surface-elevated); color: var(--brand-indigo); border-bottom: 1px solid var(--border-hairline); flex-shrink: 0; }
+      .fs-topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 0 24px; min-height: 64px; }
+      .fs-brand { display: inline-flex; align-items: center; gap: 12px; min-width: 0; white-space: nowrap; }
+      .fs-brand-mark { width: 34px; height: 34px; border-radius: 8px; background: var(--brand-plum); color: var(--brand-lavender); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+      #bar-brand-title { font-weight: 700; font-size: 16px; color: var(--brand-indigo); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .fs-nav-tabs { display: flex; align-items: center; justify-content: center; gap: 4px; }
+      .fs-nav-tab { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px; font-size: 14px; font-weight: 500; color: var(--brand-indigo); border-radius: 8px; white-space: nowrap; flex-shrink: 0; transition: color 0.16s ease, background-color 0.16s ease; }
+      .fs-nav-tab:hover { background: var(--brand-lavender); color: var(--brand-indigo); }
+      .fs-nav-tab.is-active, .fs-nav-tab[aria-current="page"] { color: var(--brand-plum); font-weight: 700; background: rgba(242, 215, 238, 0.72); }
+      .fs-nav-tab.is-active::after, .fs-nav-tab[aria-current="page"]::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -10px; height: 3px; background: var(--brand-plum); border-radius: 3px 3px 0 0; }
+      .fs-nav-tab svg { color: var(--brand-mauve); flex-shrink: 0; }
+      .fs-nav-tab.is-active svg, .fs-nav-tab[aria-current="page"] svg { color: var(--brand-plum); }
+      .fs-topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
+      .fs-more-menu { position: relative; }
+      .fs-more-summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1.5px solid var(--border-hairline); background: var(--surface-elevated); color: var(--brand-indigo); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 0.16s ease, border-color 0.16s ease; }
+      .fs-more-summary::-webkit-details-marker { display: none; }
+      .fs-more-summary:hover { background: var(--brand-lavender); border-color: var(--brand-mauve); }
+      .fs-more-popover { position: absolute; right: 0; top: calc(100% + 8px); min-width: 280px; padding: 16px; background: var(--surface-elevated); border: 1.5px solid var(--border-hairline); border-radius: 12px; box-shadow: 0 14px 32px rgba(14, 16, 61, 0.16); display: flex; flex-direction: column; gap: 12px; z-index: 90; }
+      .fs-more-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 
-      .gh-underline-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px; border-top: 1px solid rgba(48, 54, 61, 0.45); background: var(--gh-inset); overflow-x: auto; scrollbar-width: none; }
-      .gh-underline-nav::-webkit-scrollbar { display: none; }
-      .gh-nav-tabs { display: flex; align-items: center; gap: 4px; }
-      .gh-nav-tab { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px 9px; font-size: 13px; font-weight: 500; color: var(--gh-fg-muted); border-radius: 6px 6px 0 0; white-space: nowrap; flex-shrink: 0; transition: color 0.14s ease, background-color 0.14s ease; }
-      .gh-nav-tab:hover { color: var(--gh-fg); background: rgba(177, 186, 196, 0.08); }
-      .gh-nav-tab.is-active, .gh-nav-tab[aria-current="page"] { color: var(--gh-fg); font-weight: 600; }
-      .gh-nav-tab.is-active::after, .gh-nav-tab[aria-current="page"]::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--gh-orange); border-radius: 2px; }
-      .gh-nav-tab svg { color: var(--gh-fg-muted); flex-shrink: 0; }
-      .gh-nav-tab.is-active svg, .gh-nav-tab[aria-current="page"] svg { color: var(--gh-fg); }
+      /* 4-Tier Accessible Buttons */
+      .btn, .fs-btn { font-family: 'Plus Jakarta Sans', 'Inter Tight', sans-serif; font-size: 14px; font-weight: 600; line-height: 1.2; min-height: 40px; padding: 8px 16px; border-radius: 8px; border: 1.5px solid var(--border-strong); background: var(--surface-elevated); color: var(--brand-indigo); display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; flex-shrink: 0; transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.1s ease; }
+      .btn:hover, .fs-btn:hover { background: var(--brand-lavender); border-color: var(--brand-plum); }
+      .btn:active, .fs-btn:active { transform: translateY(1px); }
+      .btn:disabled, .fs-btn:disabled { opacity: 0.48; cursor: not-allowed; transform: none; }
+      .btn.primary, .fs-btn-primary { background: var(--cta-primary-bg); border-color: var(--cta-primary-bg); color: var(--cta-primary-fg); font-weight: 600; }
+      .btn.primary:hover, .fs-btn-primary:hover { background: var(--cta-primary-hover); border-color: var(--cta-primary-hover); color: var(--cta-primary-fg); }
+      .fs-btn-secondary { background: var(--surface-subtle); border-color: var(--border-strong); color: var(--brand-indigo); }
+      .fs-btn-secondary:hover { background: var(--brand-rose); border-color: var(--brand-plum); }
+      .fs-btn-ghost { background: transparent; border-color: transparent; color: var(--brand-plum); }
+      .fs-btn-ghost:hover { background: var(--brand-lavender); border-color: var(--border-hairline); color: var(--brand-indigo); }
+      .fs-btn-destructive { background: transparent; border-color: var(--border-hairline); color: var(--brand-plum); }
+      .fs-btn-destructive:hover { background: var(--brand-rose); border-color: var(--brand-plum); color: var(--brand-indigo); }
 
-      /* Primer Buttons */
-      .btn, .gh-btn { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter Tight', sans-serif; font-size: 12px; font-weight: 500; line-height: 1.25; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--gh-border); background: var(--gh-overlay); color: var(--gh-fg); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; flex-shrink: 0; transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease; }
-      .btn:hover, .gh-btn:hover { background: #30363D; border-color: #8B949E; }
-      .btn:active, .gh-btn:active { transform: scale(0.97); }
-      .btn:disabled, .gh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-      .btn.primary, .gh-btn-primary { background: var(--gh-green); border-color: rgba(240, 246, 252, 0.1); color: #FFFFFF; font-weight: 600; }
-      .btn.primary:hover, .gh-btn-primary:hover { background: var(--gh-green-hover); border-color: rgba(240, 246, 252, 0.18); }
-      .gh-btn-subtle { background: transparent; border-color: transparent; color: var(--gh-fg-muted); }
-      .gh-btn-subtle:hover { background: rgba(177, 186, 196, 0.12); color: var(--gh-fg); border-color: transparent; }
+      /* Accessible File Upload Component */
+      .fs-upload-box { display: flex; flex-direction: column; gap: 14px; }
+      .fs-field-label { display: block; font-size: 14px; font-weight: 700; color: var(--brand-indigo); margin-bottom: 4px; }
+      .fs-field-hint { font-size: 13px; color: var(--brand-plum); line-height: 1.45; }
+      .fs-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 26px 24px; border: 2px dashed var(--brand-mauve); border-radius: 12px; background: var(--surface-elevated); color: var(--brand-indigo); text-align: center; cursor: pointer; transition: border-color 0.16s ease, background-color 0.16s ease; }
+      .fs-dropzone:hover { border-color: var(--brand-plum); background: var(--brand-lavender); }
+      .fs-dropzone.is-dragover { border-color: var(--brand-plum); border-style: solid; background: var(--surface-subtle); }
+      .fs-dropzone.is-staged { border-style: solid; border-color: var(--brand-plum); background: var(--surface-elevated); padding: 18px 22px; }
+      .fs-dropzone-icon { width: 42px; height: 42px; border-radius: 10px; background: var(--brand-lavender); color: var(--brand-plum); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 2px; }
+      .fs-dropzone-title { font-size: 17px; font-weight: 700; color: var(--brand-indigo); line-height: 1.35; }
+      .fs-dropzone-sub { font-size: 13.5px; color: var(--brand-plum); line-height: 1.45; }
+      .fs-file-staged-list { border: 1.5px solid var(--border-strong); border-radius: 10px; background: var(--surface-elevated); overflow: hidden; }
+      .fs-file-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-bottom: 1px solid var(--border-hairline); }
+      .fs-file-row-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+      .fs-file-icon { color: var(--brand-plum); flex-shrink: 0; }
+      .fs-file-row-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+      .fs-file-name { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; font-weight: 700; color: var(--brand-indigo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .fs-file-meta { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--brand-plum); font-variant-numeric: tabular-nums; }
+      .fs-file-ready-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--brand-plum); white-space: nowrap; flex-shrink: 0; }
+      .fs-file-actions { display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: var(--brand-lavender); flex-wrap: wrap; }
+      .fs-file-actions .fs-btn-destructive { margin-left: auto; }
+      .fs-alert { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px; border-radius: 8px; border: 1.5px solid var(--brand-plum); background: var(--brand-rose); color: var(--brand-indigo); font-size: 13.5px; font-weight: 500; line-height: 1.45; }
+      .fs-alert svg { flex-shrink: 0; margin-top: 2px; color: var(--brand-plum); }
 
-      /* FileUploadInput Component */
-      .gh-upload-box { display: flex; flex-direction: column; gap: 12px; }
-      .gh-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 26px 20px; border: 1.5px dashed var(--gh-border); border-radius: 6px; background: var(--gh-inset); color: var(--gh-fg); text-align: center; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
-      .gh-dropzone:hover, .gh-dropzone:focus-visible { border-color: var(--gh-blue); background: rgba(56, 139, 253, 0.06); outline: none; }
-      .gh-dropzone.is-dragover { border-color: var(--gh-green-bright); background: rgba(46, 160, 67, 0.12); }
-      .gh-dropzone.is-staged { border-style: solid; border-color: rgba(63, 185, 80, 0.55); background: rgba(46, 160, 67, 0.06); padding: 18px 20px; }
-      .gh-dropzone-icon { color: var(--gh-fg-muted); }
-      .gh-dropzone.is-staged .gh-dropzone-icon { color: var(--gh-green-bright); }
-      .gh-dropzone-title { font-size: 16px; font-weight: 600; color: var(--gh-fg); line-height: 1.3; }
-      .gh-dropzone-sub { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--gh-fg-muted); }
-      .gh-file-staged-list { border: 1px solid var(--gh-border); border-radius: 6px; background: var(--gh-subtle); overflow: hidden; }
-      .gh-file-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--gh-border); }
-      .gh-file-row-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
-      .gh-file-icon { color: var(--gh-blue); flex-shrink: 0; }
-      .gh-file-row-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-      .gh-file-name { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; font-weight: 600; color: var(--gh-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .gh-file-meta { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: var(--gh-fg-muted); }
-      .gh-file-ready-label { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; font-weight: 600; color: var(--gh-green-bright); white-space: nowrap; flex-shrink: 0; }
-      .gh-file-actions { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: var(--gh-canvas); flex-wrap: wrap; }
-      .gh-flash { padding: 10px 14px; border-radius: 6px; font-size: 12.5px; line-height: 1.4; border: 1px solid var(--gh-border); }
-      .gh-flash-error { background: rgba(248, 81, 73, 0.12); border-color: rgba(248, 81, 73, 0.45); color: #FFA198; }
-
-      #chnav { display: none; border: 1px solid var(--gh-border); border-radius: 6px; overflow: hidden; flex-wrap: wrap; }
+      #chnav { display: none; border: 1px solid var(--border-hairline); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
       body.show-dev-bar #chnav { display: flex; }
-      #chnav button { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; padding: 5px 8px; color: var(--gh-fg-muted); background: var(--gh-subtle); }
-      #chnav button + button { border-left: 1px solid var(--gh-border); }
-      #chnav button[aria-current="true"] { background: var(--gh-blue-emphasis); color: #FFFFFF; }
-      .tog { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--gh-fg-muted); display: flex; gap: 6px; align-items: center; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
-      .tog input { width: 14px; height: 14px; accent-color: var(--gh-blue); }
+      #chnav button { font-family: 'JetBrains Mono', monospace; font-size: 11px; min-height: 36px; padding: 5px 8px; color: var(--brand-indigo); background: var(--surface-elevated); }
+      #chnav button + button { border-left: 1px solid var(--border-hairline); }
+      #chnav button[aria-current="true"] { background: var(--brand-plum); color: var(--brand-lavender); }
+      .tog { font-size: 13px; font-weight: 500; color: var(--brand-indigo); display: flex; gap: 8px; align-items: center; min-height: 40px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+      .tog input { width: 18px; height: 18px; accent-color: var(--brand-plum); }
 
-      #stage-viewport { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--gh-canvas); }
+      #stage-viewport { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--surface-canvas); }
       #stagewrap { position: relative; margin: 0 auto; width: calc(1920px * var(--s, 0.5)); height: calc(1080px * var(--s, 0.5)); flex-shrink: 0; }
-      #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(var(--s, 0.5)); transform-origin: 0 0; background: var(--gh-canvas); color: var(--gh-fg); overflow: hidden; contain: strict; user-select: none; -webkit-user-select: none; }
+      #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(var(--s, 0.5)); transform-origin: 0 0; background: var(--stage-canvas); color: var(--brand-lavender); overflow: hidden; contain: strict; user-select: none; -webkit-user-select: none; }
       .layer { position: absolute; inset: 0; }
       #cv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
       .ch { position: absolute; inset: 0; }
       .ia { pointer-events: auto; }
       .ch-header-stack { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; z-index: 6; pointer-events: none; }
       .ch-header-stack > .lab, .ch-header-stack > .tx, .ch-header-stack > [data-testid='chapter-headline'], .ch-header-stack > [data-testid='chapter-body'] { position: relative !important; top: auto !important; left: auto !important; right: auto !important; margin: 0; pointer-events: auto; }
-      .blk { position: absolute; overflow: hidden; border-radius: 6px; }
+      .blk { position: absolute; overflow: hidden; border-radius: 10px; }
       .blk > .lab { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
       .blk:has(> .rc) > .lab:first-child:not([style*='right']):not([style*='display:flex']):not([style*='display: flex']), .blk:has(> .receipt-trigger) > .lab:first-child:not([style*='right']):not([style*='display:flex']):not([style*='display: flex']) { max-width: calc(100% - 132px); }
       .blk > .lab[style*='display:flex'], .blk > .lab[style*='display: flex'] { max-width: none; gap: 8px; }
@@ -393,8 +401,8 @@ export class StoryPlayer {
       .blk[data-ax="t"] { transform-origin: 50% 0%; }
       .blk[data-ax="l"] { transform-origin: 0% 50%; }
       .blk[data-ax="r"] { transform-origin: 100% 50%; }
-      .num { font-weight: 300; letter-spacing: -0.045em; line-height: 1; white-space: nowrap; display: flex; align-items: flex-start; font-feature-settings: 'tnum'; font-variant-numeric: tabular-nums; }
-      .num sup { font-family: 'JetBrains Mono', monospace; font-size: clamp(11px, 0.12em, 26px); font-weight: 500; letter-spacing: 0.06em; line-height: 1; margin: 0.34em 0.16em 0 0; }
+      .num { font-weight: 600; letter-spacing: -0.04em; line-height: 1; white-space: nowrap; display: flex; align-items: flex-start; font-feature-settings: 'tnum'; font-variant-numeric: tabular-nums; }
+      .num sup { font-family: 'JetBrains Mono', monospace; font-size: clamp(11px, 0.12em, 26px); font-weight: 600; letter-spacing: 0.06em; line-height: 1; margin: 0.34em 0.16em 0 0; }
       .num sup.aft { margin: 0.34em 0 0 0.14em; }
       .odo { display: inline-flex; }
       .odo .dg { display: inline-block; height: 1em; overflow: hidden; }
@@ -404,21 +412,20 @@ export class StoryPlayer {
       .split .ln { display: block; white-space: normal; overflow: visible; }
       .split .w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.04em 0.03em 0.16em; margin: -0.04em -0.03em -0.16em; }
       .split .l { display: inline-block; will-change: transform; }
-      .chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid var(--gh-border); border-radius: 6px; background: var(--gh-subtle); font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.04em; font-weight: 500; color: var(--gh-fg); transition: border-color 0.14s ease, background-color 0.14s ease; }
-      .chip:hover { border-color: var(--gh-blue); background: var(--gh-overlay); }
-      .chip i { width: 10px; height: 10px; display: block; border-radius: 2px; }
-      .chip[aria-pressed="true"] { background: var(--gh-blue-emphasis); border-color: var(--gh-blue); color: #FFFFFF; }
-      #prog { position: absolute; left: 0; top: 0; right: 0; height: 4px; display: flex; gap: 4px; pointer-events: auto; }
-      #prog button { flex: 1; background: var(--gh-overlay); position: relative; overflow: hidden; height: 4px; border: 0; padding: 0; cursor: pointer; }
-      #prog button i { position: absolute; inset: 0; background: var(--gh-green-bright); transform-origin: 0 50%; transform: scaleX(0); }
-      #beatdot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--gh-green-bright); margin-right: 6px; }
-      #stage-hud-nav { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; background: rgba(22, 27, 34, 0.94); border: 1px solid var(--gh-border); border-radius: 6px; overflow: hidden; color: var(--gh-fg); pointer-events: auto; z-index: 55; }
-      #stage-hud-nav button { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.04em; padding: 7px 12px; color: var(--gh-fg); transition: background-color 0.15s, color 0.15s; white-space: nowrap; }
-      #stage-hud-nav button + button { border-left: 1px solid var(--gh-border); }
-      #stage-hud-nav button:hover { background: var(--gh-overlay); color: #FFFFFF; }
-      #stage-hud-nav button.hud-primary { background: var(--gh-green); color: #FFFFFF; font-weight: 600; }
-      #stage-hud-nav button.hud-primary:hover { background: var(--gh-green-hover); }
-      body.film { padding: 0; background: var(--gh-canvas); overflow: hidden; }
+      .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px; border: 1.5px solid var(--stage-border); border-radius: 8px; background: var(--stage-surface); font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13.5px; font-weight: 600; color: var(--brand-lavender); transition: border-color 0.15s ease, background-color 0.15s ease; }
+      .chip:hover { border-color: var(--brand-mauve); background: var(--stage-elevated); }
+      .chip i { width: 10px; height: 10px; display: block; border-radius: 3px; }
+      .chip[aria-pressed="true"] { background: var(--brand-plum); border-color: var(--brand-lavender); color: var(--brand-lavender); }
+      #prog { position: absolute; left: 0; top: 0; right: 0; height: 5px; display: flex; gap: 4px; pointer-events: auto; }
+      #prog button { flex: 1; background: var(--stage-elevated); position: relative; overflow: hidden; height: 5px; border: 0; padding: 0; cursor: pointer; }
+      #prog button i { position: absolute; inset: 0; background: var(--brand-lavender); transform-origin: 0 50%; transform: scaleX(0); }
+      #beatdot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--brand-mauve); margin-right: 6px; }
+      #stage-hud-nav { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: rgba(24, 26, 78, 0.96); border: 1.5px solid var(--brand-mauve); border-radius: 10px; color: var(--brand-lavender); pointer-events: auto; z-index: 55; box-shadow: 0 12px 28px rgba(14, 16, 61, 0.55); }
+      #stage-hud-nav button { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; font-weight: 600; min-height: 40px; padding: 8px 14px; border-radius: 7px; color: var(--brand-lavender); transition: background-color 0.15s, color 0.15s; white-space: nowrap; }
+      #stage-hud-nav button:hover { background: var(--stage-elevated); color: var(--brand-lavender); }
+      #stage-hud-nav button.hud-primary { background: var(--brand-plum); color: var(--brand-lavender); font-weight: 700; }
+      #stage-hud-nav button.hud-primary:hover { background: var(--cta-primary-hover); }
+      body.film { padding: 0; background: var(--stage-canvas); overflow: hidden; }
       body.film #bar { display: none; }
       body.film #stage-hud-nav { display: none !important; }
       body.film #stagewrap { margin: 0; }
@@ -427,10 +434,12 @@ export class StoryPlayer {
       #stage.native-phone #chrome > .lab { display: none; }
       #stage.native-phone #stage-hud-nav { bottom: 10px; transform: translateX(-50%) scale(0.76); }
       @media (max-width: 767px) {
-        .gh-header-top { padding: 8px 12px; gap: 8px; }
-        #bar-brand-sub { display: none; }
-        .gh-underline-nav { padding: 0 12px; }
-        #chnav { display: none; }
+        #app { flex-direction: column-reverse; }
+        #bar { border-bottom: 0; border-top: 1px solid var(--border-hairline); max-height: 15vh; }
+        .fs-topbar { grid-template-columns: 1fr auto; padding: 6px 12px; min-height: 58px; gap: 8px; }
+        .fs-brand, .fs-more-menu { display: none; }
+        .fs-nav-tab { min-height: 44px; padding: 0 10px; font-size: 12.5px; }
+        .btn, .fs-btn { min-height: 44px; }
       }
     `;
     document.head.appendChild(style);
@@ -457,22 +466,22 @@ export class StoryPlayer {
       )
       .join('');
 
-    const ghContribPalette = ['#161B22', '#0E4429', '#006D32', '#26A641', '#39D353'];
-    const startBgTilesHtml = Array.from({ length: 24 }, (_, idx) => {
-      const col = idx % 8;
-      const row = Math.floor(idx / 8);
-      const x = 96 + col * 232 + (row % 2 === 1 ? 36 : 0);
-      const y = 136 + row * 340 + ((col % 3) - 1) * 28;
-      const size = 24 + (idx % 4) * 10;
-      const color = ghContribPalette[(idx % 4) + 1]!;
-      const baseOp = (0.09 + (idx % 4) * 0.03).toFixed(2);
-      return `<div class="start-bg-tile" data-base-op="${baseOp}" style="position:absolute;left:${x}px;top:${y}px;width:${size}px;height:${size}px;border-radius:4px;background:${color};opacity:${baseOp};pointer-events:none;"></div>`;
+    const brandRamp = ['#F2D7EE', '#D3BCC0', '#A5668B', '#69306D', '#0E103D'];
+    const startBgTilesHtml = Array.from({ length: 18 }, (_, idx) => {
+      const col = idx % 6;
+      const row = Math.floor(idx / 6);
+      const x = 110 + col * 320 + (row % 2 === 1 ? 56 : 0);
+      const y = 140 + row * 340 + ((col % 3) - 1) * 24;
+      const size = 24 + (idx % 3) * 10;
+      const color = idx % 2 === 0 ? '#D3BCC0' : '#A5668B';
+      const baseOp = (0.12 + (idx % 3) * 0.04).toFixed(2);
+      return `<div class="start-bg-tile" data-base-op="${baseOp}" style="position:absolute;left:${x}px;top:${y}px;width:${size}px;height:${size}px;border-radius:6px;background:${color};opacity:${baseOp};pointer-events:none;"></div>`;
     }).join('');
 
-    const contribPreviewCellsHtml = Array.from({ length: 84 }, (_, idx) => {
+    const previewCellsHtml = Array.from({ length: 60 }, (_, idx) => {
       const level = (idx * 7 + (idx % 5) * 3) % 5;
-      const fill = ghContribPalette[level]!;
-      return `<span style="display:block;width:13px;height:13px;border-radius:2px;background:${fill};border:1px solid rgba(255,255,255,0.04);"></span>`;
+      const fill = brandRamp[level]!;
+      return `<span style="display:block;width:14px;height:14px;border-radius:3px;background:${fill};border:1px solid rgba(14,16,61,0.12);"></span>`;
     }).join('');
 
     const isB2BOrInteractive = byoAwaiting || Boolean(this.data.plan.business_meta);
@@ -485,71 +494,92 @@ export class StoryPlayer {
 
     this.rootEl.innerHTML = `
       <header id="bar" data-testid="player-top-bar">
-        <div class="gh-header-top">
-          <div class="gh-repo-id">
-            <span class="gh-octocat" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor">
-                <path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
+        <div class="fs-topbar">
+          <div class="fs-brand">
+            <span class="fs-brand-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
               </svg>
             </span>
-            <div class="gh-breadcrumb">
-              <span class="gh-breadcrumb-owner">finance-story</span>
-              <span class="gh-breadcrumb-slash">/</span>
-              <b id="bar-brand-title">${
-                byoAwaiting
-                  ? 'ledger-workspace'
-                  : `${this.escapeHtml(this.data.plan.person_name)} · ${this.escapeHtml(yearStr)}`
-              }</b>
-              <span id="bar-brand-sub">Interactive summary · ledger analysis</span>
-            </div>
+            <span id="bar-brand-title" class="fs-brand-title">${
+              byoAwaiting
+                ? 'Finance Story'
+                : `${this.escapeHtml(this.data.plan.person_name)} · ${this.escapeHtml(yearStr)}`
+            }</span>
           </div>
-          <div class="gh-header-actions">
-            <button type="button" class="btn" id="nav-prev-btn" data-testid="nav-prev-btn">← Prev</button>
-            <button type="button" class="btn" id="nav-pause-btn" data-testid="nav-pause-btn">❚❚ Pause</button>
-            <button type="button" class="btn" id="nav-next-btn" data-testid="nav-next-btn">Next →</button>
-            <button type="button" class="btn" id="nav-share-btn" data-testid="nav-share-btn">Share PNG</button>
-            <button type="button" class="btn primary" id="nav-data-btn" data-testid="nav-data-btn" title="Return to landing page to upload a new dataset">Upload Data</button>
-          </div>
-        </div>
-        <div class="gh-underline-nav">
-          <nav class="gh-nav-tabs" aria-label="Workspace navigation">
-            <button type="button" class="gh-nav-tab is-active" id="nav-tab-data" data-testid="nav-tab-data" aria-current="page">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z" />
+
+          <nav class="fs-nav-tabs" aria-label="Workspace navigation">
+            <button type="button" class="fs-nav-tab is-active" id="nav-tab-data" data-testid="nav-tab-data" aria-current="page">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
               </svg>
               <span>Data</span>
             </button>
-            <button type="button" class="gh-nav-tab" id="nav-tab-story" data-testid="nav-tab-story">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <path d="M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z" />
+            <button type="button" class="fs-nav-tab" id="nav-tab-story" data-testid="nav-tab-story">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="5 3 19 12 5 21 5 3" />
               </svg>
               <span>Story</span>
             </button>
-            <button type="button" class="gh-nav-tab" id="nav-explore-btn" data-testid="nav-explore-btn">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <path d="M1.75 2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm7.25 3.25v6h1.5V6Zm-3.5 2.5V12h1.5V8.5Zm7-4.5v8h1.5V4Z" />
+            <button type="button" class="fs-nav-tab" id="nav-explore-btn" data-testid="nav-explore-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <line x1="9" y1="3" x2="9" y2="21" />
+                <line x1="15" y1="3" x2="15" y2="21" />
+                <line x1="3" y1="9" x2="21" y2="9" />
+                <line x1="3" y1="15" x2="21" y2="15" />
               </svg>
-              <span>Explore [E]</span>
+              <span>Explore</span>
             </button>
-            <button type="button" class="gh-nav-tab" id="nav-ask-btn" data-testid="nav-ask-btn">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z" />
+            <button type="button" class="fs-nav-tab" id="nav-ask-btn" data-testid="nav-ask-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
-              <span>Ask [A]</span>
+              <span>Ask</span>
             </button>
-            <button type="button" class="gh-nav-tab" id="nav-receipts-btn" data-testid="nav-receipts-btn">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <path d="M1.75 2h12.5a.75.75 0 0 1 0 1.5H1.75a.75.75 0 0 1 0-1.5Zm0 5h12.5a.75.75 0 0 1 0 1.5H1.75a.75.75 0 0 1 0-1.5Zm0 5h8.5a.75.75 0 0 1 0 1.5h-8.5a.75.75 0 0 1 0-1.5Z" />
+            <button type="button" class="fs-nav-tab" id="nav-receipts-btn" data-testid="nav-receipts-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
+                <line x1="3" y1="6" x2="3.01" y2="6" />
+                <line x1="3" y1="12" x2="3.01" y2="12" />
+                <line x1="3" y1="18" x2="3.01" y2="18" />
               </svg>
               <span>Receipts</span>
             </button>
           </nav>
-          <div style="display:flex;align-items:center;gap:12px;">
-            <nav id="chnav" aria-label="Chapters">${chButtonsHtml}</nav>
-            <label class="tog">
-              <input type="checkbox" id="rmtog" data-testid="reduced-motion-toggle" ${this.timeline.isReducedMotion() ? 'checked' : ''} />
-              Reduced motion
-            </label>
+
+          <div class="fs-topbar-right">
+            <details class="fs-more-menu">
+              <summary class="fs-more-summary" aria-label="Playback and accessibility controls">
+                <span>Controls</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </summary>
+              <div class="fs-more-popover">
+                <div class="fs-more-row">
+                  <button type="button" class="fs-btn fs-btn-secondary" id="nav-prev-btn" data-testid="nav-prev-btn">← Prev</button>
+                  <button type="button" class="fs-btn fs-btn-secondary" id="nav-next-btn" data-testid="nav-next-btn">Next →</button>
+                </div>
+                <div class="fs-more-row">
+                  <button type="button" class="fs-btn fs-btn-secondary" id="nav-pause-btn" data-testid="nav-pause-btn">❚❚ Pause</button>
+                  <button type="button" class="fs-btn fs-btn-secondary" id="nav-share-btn" data-testid="nav-share-btn">Share PNG</button>
+                </div>
+                <nav id="chnav" aria-label="Chapters">${chButtonsHtml}</nav>
+                <label class="tog" style="padding-top:8px;border-top:1px solid #D3BCC0;">
+                  <input type="checkbox" id="rmtog" data-testid="reduced-motion-toggle" ${this.timeline.isReducedMotion() ? 'checked' : ''} />
+                  <span>Reduced motion</span>
+                </label>
+              </div>
+            </details>
+            <button type="button" class="btn primary" id="nav-data-btn" data-testid="nav-data-btn" title="Return to landing page to upload a new dataset">Upload Data</button>
           </div>
         </div>
       </header>
@@ -564,183 +594,172 @@ export class StoryPlayer {
             </div>
             <div id="chrome" class="layer" style="pointer-events:none">
               <div id="prog" data-testid="story-progress-bar">${progSegmentsHtml}</div>
-              <div class="lab" id="chrome-brand-label" style="position:absolute;left:64px;top:24px;font-size:12px;color:#8B949E;">${
+              <div class="lab" id="chrome-brand-label" style="position:absolute;left:64px;top:24px;font-size:12px;color:#D3BCC0;">${
                 byoAwaiting
                   ? 'Finance Story · Interactive Summary'
                   : `${this.escapeHtml(this.data.plan.person_name)} · ${this.escapeHtml(yearStr)} · Finance Story`
               }</div>
-              <div class="lab" id="chl" data-testid="chapter-indicator" style="position:absolute;right:64px;top:24px;font-size:12px;text-align:right;color:#E6EDF3;">START</div>
-              <div class="lab" style="position:absolute;right:64px;bottom:24px;font-size:11.5px;color:#8B949E;"><i id="beatdot"></i>120 BPM · BEAT <span id="beatn">000</span></div>
-              <div class="lab" style="position:absolute;left:64px;bottom:24px;font-size:11.5px;color:#8B949E;">← → chapters · space pause · E explore · A ask</div>
+              <div class="lab" id="chl" data-testid="chapter-indicator" style="position:absolute;right:64px;top:24px;font-size:12px;text-align:right;color:#F2D7EE;">START</div>
+              <div class="lab" style="position:absolute;right:64px;bottom:24px;font-size:11.5px;color:#D3BCC0;"><i id="beatdot"></i>120 BPM · BEAT <span id="beatn">000</span></div>
+              <div class="lab" style="position:absolute;left:64px;bottom:24px;font-size:11.5px;color:#D3BCC0;">← → chapters · space pause · E explore · A ask</div>
               <div id="stage-hud-nav" data-testid="stage-hud-nav">
                 <button type="button" id="hud-prev-btn" data-testid="hud-prev-btn">← Prev</button>
                 <button type="button" id="hud-pause-btn" data-testid="hud-pause-btn" class="hud-primary">❚❚ Pause</button>
                 <button type="button" id="hud-next-btn" data-testid="hud-next-btn">Next →</button>
-                <button type="button" id="hud-explore-btn" data-testid="hud-explore-btn">Explore [E]</button>
-                <button type="button" id="hud-ask-btn" data-testid="hud-ask-btn">Ask [A]</button>
+                <button type="button" id="hud-explore-btn" data-testid="hud-explore-btn">Explore</button>
+                <button type="button" id="hud-ask-btn" data-testid="hud-ask-btn">Ask</button>
                 <button type="button" id="hud-receipts-btn" data-testid="hud-receipts-btn">Receipts</button>
                 <button type="button" id="hud-share-btn" data-testid="hud-share-btn">Share</button>
                 <button type="button" id="hud-data-btn" data-testid="hud-data-btn" title="Return to landing page to upload a new dataset">Upload Data</button>
               </div>
-              <div id="fclick" style="position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;border:2px solid #58A6FF;border-radius:50%;opacity:0;pointer-events:none;z-index:60"></div>
+              <div id="fclick" style="position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;border:2px solid #F2D7EE;border-radius:50%;opacity:0;pointer-events:none;z-index:60"></div>
               <div id="fcur" data-testid="fake-cursor" style="position:absolute;left:0;top:0;pointer-events:none;opacity:0;z-index:65">
-                <svg width="34" height="40" viewBox="0 0 34 40"><path d="M4 3 L4 33 L12 25 L18 38 L24 35.5 L18 23 L29 23 Z" fill="#E6EDF3" stroke="#0D1117" stroke-width="2.4" stroke-linejoin="round" /></svg>
+                <svg width="34" height="40" viewBox="0 0 34 40"><path d="M4 3 L4 33 L12 25 L18 38 L24 35.5 L18 23 L29 23 Z" fill="#F2D7EE" stroke="#0E103D" stroke-width="2.4" stroke-linejoin="round" /></svg>
               </div>
             </div>
 
-            <!-- GitHub-style Repository Landing & File Upload Screen -->
-            <div id="start-screen" data-testid="start-screen" style="position:absolute;inset:0;background:#0D1117;color:#E6EDF3;z-index:60;display:flex;flex-direction:column;justify-content:space-between;padding:48px 80px;overflow:hidden;">
+            <!-- Light Pale Lavender Landing & Data Workspace Screen -->
+            <div id="start-screen" data-testid="start-screen" style="position:absolute;inset:0;background:#F2D7EE;color:#0E103D;z-index:60;display:flex;flex-direction:column;justify-content:space-between;padding:48px 80px;overflow:hidden;">
               <div id="start-bg-grid" data-testid="start-bg-grid" style="position:absolute;inset:0;pointer-events:none;z-index:0;">${startBgTilesHtml}</div>
 
-              <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding-bottom:18px;border-bottom:1px solid #30363D;">
-                <span class="lab" id="start-top-left-label" style="color:#E6EDF3;font-size:13px;">${isB2BOrInteractive ? 'FINANCE STORY · INTERACTIVE SUMMARY' : `${this.escapeHtml(this.data.plan.person_name)} · FINANCIAL ARCHIVE`}</span>
-                <span class="lab" id="start-top-right-label" style="color:#8B949E;font-size:13px;">${byoAwaiting ? 'LEDGER ANALYSIS' : `${this.escapeHtml(txnsFact?.formatted ?? '1,000')} TRANSACTIONS · ${this.escapeHtml(yearStr)}`}</span>
+              <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding-bottom:18px;border-bottom:1.5px solid #D3BCC0;">
+                <span class="lab" id="start-top-left-label" style="color:#0E103D;font-size:13px;">${isB2BOrInteractive ? 'FINANCE STORY · INTERACTIVE SUMMARY' : `${this.escapeHtml(this.data.plan.person_name)} · FINANCIAL ARCHIVE`}</span>
+                <span class="lab" id="start-top-right-label" style="color:#69306D;font-size:13px;">${byoAwaiting ? 'LEDGER ANALYSIS' : `${this.escapeHtml(txnsFact?.formatted ?? '1,000')} TRANSACTIONS · ${this.escapeHtml(yearStr)}`}</span>
               </div>
 
-              <div style="position:relative;z-index:2;display:grid;grid-template-columns:1.22fr 0.78fr;gap:28px;align-items:start;margin:auto 0;">
-                <!-- Left Column: GitHub File Upload Box + README.md Card -->
-                <div style="display:flex;flex-direction:column;gap:22px;">
-                  <section style="background:#0D1117;border:1px solid #30363D;border-radius:6px;overflow:hidden;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:#161B22;border-bottom:1px solid #30363D;">
-                      <div style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:#E6EDF3;">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="#8B949E" aria-hidden="true">
-                          <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14ZM11.78 4.72a.749.749 0 1 1-1.06 1.06L8.75 3.811V9.5a.75.75 0 0 1-1.5 0V3.811L5.28 5.78a.749.749 0 1 1-1.06-1.06l3.25-3.25a.749.749 0 0 1 1.06 0l3.25 3.25Z" />
-                        </svg>
-                        <span>Add ledger files</span>
-                        <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:400;color:#8B949E;">· CSV (.csv) or Excel (.xlsx, .xls)</span>
-                      </div>
-                      <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#8B949E;">main</span>
-                    </div>
-                    <div id="byo-file-upload-host" data-testid="byo-file-upload-host" style="padding:18px;"></div>
+              <div style="position:relative;z-index:2;display:grid;grid-template-columns:1.18fr 0.82fr;gap:40px;align-items:start;margin:auto 0;">
+                <!-- Left Column: Editorial Hero + Primary File Upload Focal Point -->
+                <div style="display:flex;flex-direction:column;gap:28px;">
+                  <section id="start-hero-block" data-ax="b" style="display:flex;flex-direction:column;gap:14px;transform-origin:50% 100%;">
+                    <span class="lab" id="start-hero-kicker" style="font-size:12.5px;color:#69306D;">${isB2BOrInteractive ? 'EXECUTIVE INTELLIGENCE' : 'AN APP BUILT JUST FOR YOU'}</span>
+                    <h1 id="start-hero-title" style="font-size:84px;font-weight:700;letter-spacing:-0.04em;line-height:1.02;color:#0E103D;">${heroTitleText}</h1>
+                    <p id="start-hero-copy" style="font-size:20px;line-height:1.55;color:#0E103D;max-width:58ch;">${
+                      byoAwaiting
+                        ? 'Turn financial ledgers, Excel workbooks, or Google Drive folders into an interactive financial summary.'
+                        : this.escapeHtml(this.resolveCopy(this.data.plan.one_line))
+                    }</p>
                   </section>
 
-                  <section id="start-hero-block" data-ax="b" style="background:#0D1117;border:1px solid #30363D;border-radius:6px;overflow:hidden;transform-origin:50% 100%;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 18px;background:#161B22;border-bottom:1px solid #30363D;">
-                      <div style="display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:12.5px;font-weight:600;color:#E6EDF3;">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="#8B949E" aria-hidden="true">
-                          <path d="M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z" />
-                        </svg>
-                        <span>README.md</span>
-                      </div>
-                      <span class="lab" id="start-hero-kicker" style="font-size:11.5px;color:#8B949E;">${isB2BOrInteractive ? 'EXECUTIVE INTELLIGENCE' : 'AN APP BUILT JUST FOR YOU'}</span>
-                    </div>
-                    <div style="padding:28px 32px;display:flex;flex-direction:column;gap:18px;">
-                      <h1 id="start-hero-title" style="font-size:92px;font-weight:600;letter-spacing:-0.04em;line-height:0.98;color:#E6EDF3;">${heroTitleText}</h1>
-                      <p id="start-hero-copy" style="font-size:20px;line-height:1.45;color:#8B949E;max-width:780px;">${
-                        byoAwaiting
-                          ? 'Turn financial ledgers, Excel workbooks, or Google Drive folders into an interactive financial summary.'
-                          : this.escapeHtml(this.resolveCopy(this.data.plan.one_line))
-                      }</p>
-                      <div style="padding-top:16px;border-top:1px solid #21262D;display:flex;align-items:center;justify-content:space-between;gap:16px;">
-                        <div style="display:grid;grid-template-columns:repeat(28, 13px);gap:4px;">${contribPreviewCellsHtml}</div>
-                        <div style="display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#8B949E;white-space:nowrap;">
-                          <span>Less</span>
-                          <span style="width:11px;height:11px;border-radius:2px;background:#161B22;border:1px solid #30363D;display:inline-block;"></span>
-                          <span style="width:11px;height:11px;border-radius:2px;background:#0E4429;display:inline-block;"></span>
-                          <span style="width:11px;height:11px;border-radius:2px;background:#006D32;display:inline-block;"></span>
-                          <span style="width:11px;height:11px;border-radius:2px;background:#26A641;display:inline-block;"></span>
-                          <span style="width:11px;height:11px;border-radius:2px;background:#39D353;display:inline-block;"></span>
-                          <span>More</span>
-                        </div>
+                  <section style="background:#FAF1F9;border:1.5px solid #D3BCC0;border-radius:14px;padding:28px 30px;display:flex;flex-direction:column;gap:20px;box-shadow:0 8px 24px rgba(14,16,61,0.06);">
+                    <div id="byo-file-upload-host" data-testid="byo-file-upload-host"></div>
+
+                    <div style="padding-top:16px;border-top:1px solid #D3BCC0;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+                      <div style="display:grid;grid-template-columns:repeat(20, 14px);gap:4px;" aria-hidden="true">${previewCellsHtml}</div>
+                      <div style="display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#69306D;white-space:nowrap;">
+                        <span>Quiet</span>
+                        <span style="width:12px;height:12px;border-radius:3px;background:#F2D7EE;border:1px solid #D3BCC0;display:inline-block;"></span>
+                        <span style="width:12px;height:12px;border-radius:3px;background:#D3BCC0;display:inline-block;"></span>
+                        <span style="width:12px;height:12px;border-radius:3px;background:#A5668B;display:inline-block;"></span>
+                        <span style="width:12px;height:12px;border-radius:3px;background:#69306D;display:inline-block;"></span>
+                        <span style="width:12px;height:12px;border-radius:3px;background:#0E103D;display:inline-block;"></span>
+                        <span>Peak</span>
                       </div>
                     </div>
                   </section>
                 </div>
 
-                <!-- Right Column: GitHub About / Connect Source Sidebar -->
-                <aside id="start-cta-card" data-ax="b" style="background:#161B22;color:#E6EDF3;border:1px solid #30363D;border-radius:6px;padding:28px 30px;display:flex;flex-direction:column;justify-content:space-between;gap:20px;min-height:600px;box-sizing:border-box;transform-origin:50% 100%;">
-                  <div style="display:flex;flex-direction:column;gap:16px;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #30363D;">
-                      <div class="lab" id="start-cta-kicker" style="font-size:12.5px;color:#E6EDF3;font-weight:600;">${byoAwaiting ? 'CONNECT DATA SOURCE' : 'READY TO PLAY · 120 BPM'}</div>
+                <!-- Right Column: Cloud Import, Options & Primary Launch Action -->
+                <aside id="start-cta-card" data-ax="b" style="background:#FAF1F9;color:#0E103D;border:1.5px solid #D3BCC0;border-radius:14px;padding:32px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:610px;box-sizing:border-box;transform-origin:50% 100%;box-shadow:0 8px 24px rgba(14,16,61,0.06);">
+                  <div style="display:flex;flex-direction:column;gap:20px;">
+                    <div style="padding-bottom:14px;border-bottom:1px solid #D3BCC0;">
+                      <div class="lab" id="start-cta-kicker" style="font-size:12.5px;color:#69306D;">${byoAwaiting ? 'CONNECT DATA SOURCE' : 'READY TO PLAY · 120 BPM'}</div>
                     </div>
 
-                    <div id="start-stat-box" style="display:${byoAwaiting ? 'none' : 'block'};padding:16px 18px;background:#0D1117;border:1px solid #30363D;border-radius:6px;">
-                      <div class="lab" id="start-stat-label" style="font-size:11.5px;color:#8B949E;">TOTAL OPERATING OUTFLOW</div>
-                      <div class="num" style="font-size:56px;margin-top:6px;color:#3FB950;"><sup id="start-stat-sup" style="color:#8B949E;">US</sup><span id="start-spend-val">${this.escapeHtml(spendFact?.formatted ?? '')}</span></div>
+                    <div id="start-stat-box" style="display:${byoAwaiting ? 'none' : 'block'};padding:18px 20px;background:#F2D7EE;border:1px solid #D3BCC0;border-radius:10px;">
+                      <div class="lab" id="start-stat-label" style="font-size:11.5px;color:#69306D;">TOTAL OPERATING OUTFLOW</div>
+                      <div class="num" style="font-size:56px;margin-top:6px;color:#0E103D;"><sup id="start-stat-sup" style="color:#69306D;">US</sup><span id="start-spend-val">${this.escapeHtml(spendFact?.formatted ?? '')}</span></div>
                     </div>
 
                     <!-- Data Input Section -->
-                    <div id="byo-studio-panel" data-testid="byo-studio-panel" style="display:flex;flex-direction:column;gap:14px;">
-                      <div style="display:flex;flex-direction:column;gap:6px;">
-                        <label for="byo-drive-input" style="font-size:13px;font-weight:600;color:#E6EDF3;">Import from Google Drive or Sheets</label>
-                        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch;">
+                    <div id="byo-studio-panel" data-testid="byo-studio-panel" style="display:flex;flex-direction:column;gap:18px;">
+                      <div style="display:flex;flex-direction:column;gap:8px;">
+                        <label for="byo-drive-input" class="fs-field-label" style="margin:0;">Import from Google Drive or Sheets</label>
+                        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:stretch;">
                           <input
                             type="text"
                             id="byo-drive-input"
                             data-testid="byo-drive-input"
                             autocomplete="off"
                             placeholder="https://drive.google.com/..."
-                            style="width:100%;box-sizing:border-box;padding:10px 12px;background:#010409;color:#E6EDF3;border:1px solid #30363D;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12.5px;outline:none;"
+                            style="width:100%;min-height:46px;box-sizing:border-box;padding:10px 14px;background:#FFFFFF;color:#0E103D;border:1.5px solid #A5668B;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:13px;"
                           />
                           <button
                             type="button"
                             id="byo-drive-fetch-btn"
                             data-testid="byo-drive-fetch-btn"
-                            class="gh-btn"
-                            style="padding:0 16px;font-size:13px;"
+                            class="fs-btn fs-btn-secondary"
+                            style="min-height:46px;padding:0 18px;"
                           >
                             Import
                           </button>
                         </div>
                       </div>
 
-                      <label for="byo-deep-agent-toggle" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:6px;background:#0D1117;border:1px solid #30363D;cursor:pointer;user-select:none;">
-                        <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#E6EDF3;">
-                          <input type="checkbox" id="byo-deep-agent-toggle" data-testid="byo-deep-agent-toggle" style="accent-color:#238636;width:15px;height:15px;cursor:pointer;" />
-                          Advanced: Deep Agent Audit
-                        </span>
-                        <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#8B949E;">PYTHON SANDBOX · UP TO 10 MIN</span>
-                      </label>
+                      <details open style="border:1px solid #D3BCC0;border-radius:10px;background:#F2D7EE;padding:12px 16px;">
+                        <summary style="font-size:13px;font-weight:700;color:#69306D;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;">
+                          <span>Analysis options</span>
+                          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:#69306D;">OPTIONAL</span>
+                        </summary>
+                        <label for="byo-deep-agent-toggle" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid #D3BCC0;cursor:pointer;user-select:none;min-height:40px;">
+                          <span style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:#0E103D;">
+                            <input type="checkbox" id="byo-deep-agent-toggle" data-testid="byo-deep-agent-toggle" style="accent-color:#69306D;width:18px;height:18px;cursor:pointer;" />
+                            Advanced: Deep Agent Audit
+                          </span>
+                          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#69306D;">UP TO 10 MIN</span>
+                        </label>
+                      </details>
 
                       <div
                         id="byo-progress-box"
                         data-testid="byo-progress-box"
-                        style="display:none;padding:14px 16px;background:#0D1117;color:#E6EDF3;border:1px solid #30363D;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;"
+                        style="display:none;padding:16px 18px;background:#F2D7EE;color:#0E103D;border:1.5px solid #A5668B;border-radius:10px;font-family:'JetBrains Mono',monospace;font-size:12.5px;"
                       >
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                          <span id="byo-progress-label" style="color:#3FB950;font-weight:600;">Processing dataset...</span>
-                          <span id="byo-progress-pct" style="color:#8B949E;">0%</span>
+                          <span id="byo-progress-label" style="color:#0E103D;font-weight:700;">Processing dataset...</span>
+                          <span id="byo-progress-pct" style="color:#69306D;font-weight:600;">0%</span>
                         </div>
-                        <div style="width:100%;height:6px;background:#21262D;border-radius:3px;margin-top:10px;overflow:hidden;">
-                          <div id="byo-progress-fill" style="width:0%;height:100%;background:#238636;transition:width 0.22s ease-out;"></div>
+                        <div style="width:100%;height:8px;background:#D3BCC0;border-radius:4px;margin-top:10px;overflow:hidden;">
+                          <div id="byo-progress-fill" style="width:0%;height:100%;background:#69306D;transition:width 0.22s ease-out;"></div>
                         </div>
-                        <div id="byo-deep-agent-notice" data-testid="byo-deep-agent-notice" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #21262D;flex-direction:column;gap:8px;">
-                          <div style="font-size:11px;color:#8B949E;line-height:1.4;">Deep Agent Audit running in Python sandbox (can take up to 10 minutes)...</div>
-                          <button type="button" id="byo-skip-agent-btn" data-testid="byo-skip-agent-btn" class="gh-btn" style="align-self:flex-start;font-size:11px;">Skip wait &amp; open fast summary →</button>
+                        <div id="byo-deep-agent-notice" data-testid="byo-deep-agent-notice" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #D3BCC0;flex-direction:column;gap:10px;">
+                          <div style="font-size:12px;color:#0E103D;line-height:1.45;">Deep Agent Audit running in Python sandbox (can take up to 10 minutes)...</div>
+                          <button type="button" id="byo-skip-agent-btn" data-testid="byo-skip-agent-btn" class="fs-btn fs-btn-secondary" style="align-self:flex-start;font-size:12.5px;">Skip wait &amp; open fast summary →</button>
                         </div>
                       </div>
 
                       <div
                         id="byo-status-msg"
                         data-testid="byo-status-msg"
-                        style="display:none;padding:10px 14px;background:#0D1117;color:#3FB950;border:1px solid #30363D;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.4;"
+                        role="status"
+                        aria-live="polite"
+                        style="display:none;padding:12px 16px;background:#F2D7EE;color:#0E103D;border:1.5px solid #A5668B;border-radius:8px;font-size:13.5px;font-weight:500;line-height:1.45;"
                       ></div>
 
                       <!-- Upload Disclaimer -->
                       <div
                         id="byo-upload-disclaimer"
                         data-testid="byo-upload-disclaimer"
-                        style="font-size:12px;line-height:1.5;color:#8B949E;padding-top:12px;border-top:1px solid #21262D;"
+                        style="font-size:12.5px;line-height:1.55;color:#0E103D;padding-top:14px;border-top:1px solid #D3BCC0;"
                       >
                         <p style="margin:0 0 8px 0;">
-                          By using this feature, you confirm that you have the necessary rights to any content that you upload. Do not generate content that infringes on others’ intellectual property or privacy rights. Your use of this generative AI service is subject to our <a href="https://policies.google.com/terms/generative-ai/use-policy" target="_blank" rel="noopener noreferrer" style="color:#58A6FF;text-decoration:underline;font-weight:500;">Prohibited Use Policy</a>.
+                          By using this feature, you confirm that you have the necessary rights to any content that you upload. Do not generate content that infringes on others’ intellectual property or privacy rights. Your use of this generative AI service is subject to our <a href="https://policies.google.com/terms/generative-ai/use-policy" target="_blank" rel="noopener noreferrer" style="color:#69306D;text-decoration:underline;font-weight:700;">Prohibited Use Policy</a>.
                         </p>
                         <p style="margin:0;">
-                          Please note that uploads, including those from Google Workspace, may be used to develop and improve Google products and services in accordance with our <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer" style="color:#58A6FF;text-decoration:underline;font-weight:500;">terms</a>.
+                          Please note that uploads, including those from Google Workspace, may be used to develop and improve Google products and services in accordance with our <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer" style="color:#69306D;text-decoration:underline;font-weight:700;">terms</a>.
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <button type="button" id="start-open-btn" data-testid="start-open-btn" class="mag" style="width:100%;padding:16px 24px;background:#238636;color:#FFFFFF;font-size:16px;font-weight:600;border:1px solid rgba(240,246,252,0.1);border-radius:6px;cursor:pointer;text-align:center;">
+                  <button type="button" id="start-open-btn" data-testid="start-open-btn" class="fs-btn fs-btn-primary mag" style="width:100%;min-height:54px;padding:16px 24px;font-size:17px;font-weight:700;border-radius:10px;text-align:center;">
                     ${openBtnText} <span class="start-cta-arrow" style="display:inline-block">→</span>
                   </button>
                 </aside>
               </div>
 
-              <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid #21262D;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#6E7681;">
+              <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding-top:16px;border-top:1px solid #D3BCC0;font-family:'JetBrains Mono',monospace;font-size:12px;color:#69306D;">
                 <span>CSV (.csv) · Excel (.xlsx, .xls) · Google Drive &amp; Sheets</span>
-                <span>Keyboard: ← → chapters · Space play/pause · E explore · A ask</span>
+                <span>Shortcuts: ← → chapters · Space play/pause · E explore · A ask</span>
               </div>
             </div>
           </div>
@@ -808,24 +827,24 @@ export class StoryPlayer {
       .join('');
 
     this.askLayerEl.innerHTML = `
-      <div class="blk ia" data-ax="l" style="position:absolute;left:64px;top:88px;width:1792px;height:164px;background:#161B22;color:#E6EDF3;border:1px solid #30363D;border-radius:6px;transform-origin:0 50%;pointer-events:auto;">
-        <div class="lab tx" style="position:absolute;left:28px;top:16px;right:220px;display:flex;justify-content:space-between;align-items:center;color:#8B949E;">
-          <span>ASK YOUR LEDGER · QUERY COMMAND PALETTE</span>
-          <button type="button" id="ask-close-btn" data-testid="ask-close-btn" class="gh-btn" style="font-size:11px;padding:4px 10px;cursor:pointer;">← Back to story</button>
+      <div class="blk ia" data-ax="l" style="position:absolute;left:64px;top:84px;width:1792px;height:172px;background:#FAF1F9;color:#0E103D;border:1.5px solid #A5668B;border-radius:14px;transform-origin:0 50%;pointer-events:auto;">
+        <div class="lab tx" style="position:absolute;left:28px;top:16px;right:28px;display:flex;justify-content:space-between;align-items:center;color:#69306D;">
+          <label for="askin" style="cursor:pointer;">ASK A QUESTION ABOUT YOUR FINANCIAL LEDGER</label>
+          <button type="button" id="ask-close-btn" data-testid="ask-close-btn" class="fs-btn fs-btn-secondary" style="font-size:13px;min-height:36px;padding:6px 14px;cursor:pointer;">← Back to story</button>
         </div>
-        <input class="tx ia" id="askin" data-testid="ask-input" autocomplete="off" spellcheck="false" placeholder="Ask your ledger anything…" style="position:absolute;left:24px;top:56px;width:1510px;height:86px;padding:0 18px;background:#010409;border:1px solid #30363D;border-radius:6px;font-size:44px;font-weight:400;letter-spacing:-0.02em;color:#E6EDF3;caret-color:#58A6FF;outline:none" />
-        <button type="button" class="tx ia mag" id="askgo" data-testid="ask-submit-btn" style="position:absolute;right:24px;top:56px;width:210px;height:86px;background:#238636;color:#FFFFFF;border:1px solid rgba(240,246,252,0.1);border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:600;letter-spacing:0.08em;cursor:pointer;">ASK ↵</button>
+        <input class="tx ia" id="askin" data-testid="ask-input" autocomplete="off" spellcheck="false" placeholder="Ask your ledger anything…" style="position:absolute;left:28px;top:64px;width:1500px;height:84px;padding:0 20px;background:#FFFFFF;border:1.5px solid #A5668B;border-radius:10px;font-size:40px;font-weight:500;letter-spacing:-0.02em;color:#0E103D;caret-color:#69306D;" />
+        <button type="button" class="tx ia fs-btn fs-btn-primary mag" id="askgo" data-testid="ask-submit-btn" style="position:absolute;right:28px;top:64px;width:214px;height:84px;border-radius:10px;font-family:'Plus Jakarta Sans',sans-serif;font-size:17px;font-weight:700;cursor:pointer;">Ask ↵</button>
       </div>
-      <div class="tx ia" id="asks" style="position:absolute;left:64px;top:274px;display:flex;gap:10px;flex-wrap:wrap;width:1792px;pointer-events:auto;">${chipsHtml}</div>
-      <div class="lab tx" style="position:absolute;left:64px;top:358px;color:#8B949E;">ANSWER</div>
-      <div class="later" id="askans" data-testid="ask-answer-value" style="position:absolute;left:52px;top:384px;color:#3FB950;">
+      <div class="tx ia" id="asks" style="position:absolute;left:64px;top:276px;display:flex;gap:10px;flex-wrap:wrap;width:1792px;pointer-events:auto;">${chipsHtml}</div>
+      <div class="lab tx" style="position:absolute;left:64px;top:362px;color:#D3BCC0;">ANSWER</div>
+      <div class="later" id="askans" data-testid="ask-answer-value" style="position:absolute;left:52px;top:388px;color:#F2D7EE;">
         <div class="num" style="font-size:240px" id="asknum"></div>
       </div>
-      <div class="later" id="askint" data-testid="ask-answer-interpretation" style="position:absolute;left:64px;top:654px;width:1300px;color:#E6EDF3;">
-        <div style="font-size:32px;letter-spacing:-0.015em;line-height:1.2" id="askintt"></div>
-        <div class="lab" style="position:static;font-size:12px;margin-top:10px;color:#8B949E;" id="askmeta"></div>
+      <div class="later" id="askint" data-testid="ask-answer-interpretation" style="position:absolute;left:64px;top:658px;width:1300px;color:#F2D7EE;">
+        <div style="font-size:32px;letter-spacing:-0.015em;line-height:1.25" id="askintt"></div>
+        <div class="lab" style="position:static;font-size:12px;margin-top:10px;color:#D3BCC0;" id="askmeta"></div>
       </div>
-      <div class="blk later ia" data-ax="b" id="askrc" data-testid="ask-receipts-block" style="position:absolute;left:1424px;top:358px;width:432px;height:620px;background:#161B22;color:#E6EDF3;border:1px solid #30363D;border-radius:6px;transform-origin:50% 100%;pointer-events:auto;">
+      <div class="blk later ia" data-ax="b" id="askrc" data-testid="ask-receipts-block" style="position:absolute;left:1424px;top:362px;width:432px;height:616px;background:#FAF1F9;color:#0E103D;border:1.5px solid #A5668B;border-radius:14px;transform-origin:50% 100%;pointer-events:auto;">
         <div class="tx" id="askrct" style="position:absolute;left:24px;top:22px;right:24px"></div>
       </div>
       ${this.grid.renderAnnotationsHtml(GRID_PRESETS.ask, { legend: false, dows: true })}
@@ -895,10 +914,10 @@ export class StoryPlayer {
       return;
     }
     msgEl.style.display = 'block';
-    msgEl.style.color = isError ? '#FFA198' : '#3FB950';
-    msgEl.style.borderColor = isError ? 'rgba(248, 81, 73, 0.45)' : '#30363D';
-    msgEl.style.background = isError ? 'rgba(248, 81, 73, 0.12)' : '#0D1117';
-    msgEl.textContent = message;
+    msgEl.style.color = '#0E103D';
+    msgEl.style.borderColor = isError ? '#69306D' : '#A5668B';
+    msgEl.style.background = isError ? '#D3BCC0' : '#F2D7EE';
+    msgEl.textContent = isError ? `Notice: ${message}` : message;
   }
 
   private formatElapsedMmSs(elapsedMs: number): string {
@@ -2106,7 +2125,7 @@ export class StoryPlayer {
 
     const matchDateSet = new Set(res.matching_dates);
     const catColor = res.query.filters.categories[0]
-      ? hexToRgb(CATEGORY_COLORS[res.query.filters.categories[0]] ?? '#3FB950')
+      ? hexToRgb(CATEGORY_COLORS[res.query.filters.categories[0]] ?? '#F2D7EE')
       : RGB_PALETTE.c1;
 
     this.grid.applyHighlightDatesWave(matchDateSet, catColor, ox, oy);
@@ -2129,19 +2148,19 @@ export class StoryPlayer {
       .slice(0, 11);
 
     rcContentEl.innerHTML = `
-      <div class="lab" style="position:static;display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid #30363D;color:#E6EDF3;">
+      <div class="lab" style="position:static;display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1.5px solid #D3BCC0;color:#0E103D;">
         <span>RECEIPTS (${res.matching_txn_ids.length})</span>
-        <button type="button" id="ask-open-drawer-btn" class="gh-btn gh-btn-primary" style="font-family:'JetBrains Mono',monospace;font-size:10px;padding:4px 9px;cursor:pointer;">Full Drawer →</button>
+        <button type="button" id="ask-open-drawer-btn" class="fs-btn fs-btn-primary" style="font-size:12px;min-height:36px;padding:6px 12px;cursor:pointer;">Full Drawer →</button>
       </div>
       <div style="margin-top:10px">
         ${topRows
           .map(
             (t) =>
-              `<div class="rc ar" style="font:500 13.5px/1.2 'JetBrains Mono',monospace;display:flex;gap:8px;padding:8px 0;align-items:baseline;border-bottom:1px solid #21262D;color:#E6EDF3;">
-                <span style="color:#8B949E;">${this.escapeHtml(t.date.slice(5))}</span>
+              `<div class="rc ar" style="font:500 13.5px/1.25 'JetBrains Mono',monospace;display:flex;gap:8px;padding:8px 0;align-items:baseline;border-bottom:1px solid #D3BCC0;color:#0E103D;">
+                <span style="color:#69306D;">${this.escapeHtml(t.date.slice(5))}</span>
                 <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px">${this.escapeHtml(t.merchant)}</span>
-                <span class="ld" style="flex:1;border-bottom:1px dotted #30363D;"></span>
-                <span style="color:#3FB950;">${formatMoneyMinor(t.amount_minor, { showCents: true, prefix: '' })}</span>
+                <span class="ld" style="flex:1;border-bottom:1px dotted #A5668B;"></span>
+                <span style="color:#0E103D;font-weight:700;">${formatMoneyMinor(t.amount_minor, { showCents: true, prefix: '' })}</span>
               </div>`
           )
           .join('')}
