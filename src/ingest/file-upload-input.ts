@@ -1,4 +1,5 @@
 import type { RawIngestFile } from '../../contracts/index.js';
+import { parseCsvLine } from '../../pipeline/parse.js';
 import { readBrowserFiles } from './ingest-controller.js';
 
 export interface PreparedFileSummary {
@@ -87,6 +88,68 @@ function escapeHtml(str: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+interface InlinePreviewTable {
+  sourceName: string;
+  headers: string[];
+  rows: string[][];
+  totalRows: number;
+  numericColumns: boolean[];
+}
+
+function buildInlinePreviewTable(
+  rawFiles: readonly RawIngestFile[],
+  maxRows = 3
+): InlinePreviewTable | null {
+  for (const rf of rawFiles) {
+    if (rf.encoding === 'base64' || !rf.content) continue;
+    const normalized = rf.content.replace(/^\uFEFF/, '');
+    const lines = normalized.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length === 0) continue;
+    const firstLine = lines[0]!;
+    if (firstLine.trim().startsWith('{') || firstLine.trim().startsWith('[')) continue;
+
+    let delimiter = ',';
+    let bestCount = parseCsvLine(firstLine, ',').length;
+    for (const candidate of ['\t', ';']) {
+      const count = parseCsvLine(firstLine, candidate).length;
+      if (count > bestCount) {
+        delimiter = candidate;
+        bestCount = count;
+      }
+    }
+
+    const rawHeaders = parseCsvLine(firstLine, delimiter).map((c) => c.trim());
+    const dataLines = lines.slice(1);
+    const parsedRows = dataLines
+      .slice(0, maxRows)
+      .map((line) => parseCsvLine(line, delimiter).map((c) => c.trim()));
+    const colCount = Math.max(rawHeaders.length, ...parsedRows.map((r) => r.length));
+    if (colCount === 0) continue;
+
+    const headers = Array.from({ length: colCount }, (_, i) =>
+      rawHeaders[i] && rawHeaders[i]!.length > 0 ? rawHeaders[i]! : `Column ${i + 1}`
+    );
+    const rows = parsedRows.map((row) =>
+      Array.from({ length: colCount }, (_, i) => row[i] ?? '')
+    );
+    const numRe =
+      /^[+-]?(?:[$€£¥]|US\$)?\s*\d{1,3}(?:,\d{3})*(?:\.\d+)?%?$|^[+-]?(?:[$€£¥]|US\$)?\s*\d+(?:\.\d+)?%?$/;
+    const numericColumns = headers.map((_, colIdx) => {
+      const nonEmpty = rows.map((r) => r[colIdx] ?? '').filter((v) => v.length > 0);
+      return nonEmpty.length > 0 && nonEmpty.every((v) => numRe.test(v.trim()));
+    });
+
+    return {
+      sourceName: rf.name,
+      headers,
+      rows,
+      totalRows: dataLines.length,
+      numericColumns,
+    };
+  }
+  return null;
 }
 
 /**
@@ -224,6 +287,52 @@ export class FileUploadInput {
   private render(): void {
     const payload = this.preparedPayload;
 
+    const previewTable = payload ? buildInlinePreviewTable(payload.rawFiles, 3) : null;
+    const previewHtml = previewTable
+      ? `
+        <div class="fs-preview-section" data-testid="file-preview-section">
+          <div class="fs-preview-header">
+            <span class="fs-preview-title">Data preview</span>
+            <span class="fs-preview-meta" data-testid="file-preview-meta">
+              Showing first ${previewTable.rows.length} of ${previewTable.totalRows.toLocaleString('en-US')} ${previewTable.totalRows === 1 ? 'row' : 'rows'} · ${previewTable.headers.length} ${previewTable.headers.length === 1 ? 'column' : 'columns'}
+            </span>
+          </div>
+          <div class="fs-preview-scroll">
+            <table class="fs-preview-table" data-testid="file-preview-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="fs-preview-row-idx">#</th>
+                  ${previewTable.headers
+                    .map(
+                      (h, idx) =>
+                        `<th scope="col"${previewTable.numericColumns[idx] ? ' class="fs-preview-num"' : ''}>${escapeHtml(h)}</th>`
+                    )
+                    .join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${previewTable.rows
+                  .map(
+                    (row, rIdx) => `
+                  <tr data-testid="file-preview-row-${rIdx}">
+                    <td class="fs-preview-row-idx">${rIdx + 1}</td>
+                    ${row
+                      .map(
+                        (cell, cIdx) =>
+                          `<td${previewTable.numericColumns[cIdx] ? ' class="fs-preview-num"' : ''}${cell ? ` title="${escapeHtml(cell)}"` : ''}>${cell ? escapeHtml(cell) : '<span class="fs-preview-empty">—</span>'}</td>`
+                      )
+                      .join('')}
+                  </tr>
+                `
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `
+      : '';
+
     const selectedFilesHtml = payload
       ? `
         <div class="fs-file-staged-list" id="byo-selected-files" data-testid="selected-files-list">
@@ -268,6 +377,7 @@ export class FileUploadInput {
               `;
             })
             .join('')}
+          ${previewHtml}
           <div class="fs-file-actions">
             <button type="button" class="fs-btn fs-btn-primary" id="byo-process-file-btn" data-testid="process-uploaded-file-btn" ${this.busy ? 'disabled' : ''}>
               ${this.busy ? 'Processing…' : 'Process dataset'}

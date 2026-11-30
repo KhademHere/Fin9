@@ -202,7 +202,13 @@ describe('FileUploadInput component', () => {
 
     const csvFile = createMockFile(
       'acme_q4_ledger.csv',
-      'date,merchant,amount\n2025-01-05,AWS Cloud,-420.50\n2025-01-10,Stripe Payout,9500.00\n'
+      [
+        'date,merchant,amount',
+        '2025-01-05,AWS Cloud,-420.50',
+        '2025-01-10,Stripe Payout,9500.00',
+        '2025-01-14,Figma,-45.00',
+        '2025-01-20,Delta Air,-610.00',
+      ].join('\n')
     );
 
     const result = await upload.handleSelectedFiles([csvFile]);
@@ -217,6 +223,16 @@ describe('FileUploadInput component', () => {
     expect(successIcon).not.toBeNull();
     expect(successIcon?.classList.contains('is-success')).toBe(true);
     expect(host.querySelector('[data-testid="dropzone-upload-icon"]')).toBeNull();
+
+    const previewTable = host.querySelector('[data-testid="file-preview-table"]');
+    expect(previewTable).not.toBeNull();
+    expect(host.querySelector('[data-testid="file-preview-row-0"]')?.textContent).toContain(
+      'AWS Cloud'
+    );
+    expect(host.querySelector('[data-testid="file-preview-row-2"]')?.textContent).toContain(
+      'Figma'
+    );
+    expect(host.querySelector('[data-testid="file-preview-row-3"]')).toBeNull();
 
     const fileNameEl = host.querySelector('#byo-selected-filename');
     expect(fileNameEl?.textContent?.trim()).toBe('acme_q4_ledger.csv');

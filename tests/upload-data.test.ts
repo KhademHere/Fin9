@@ -6,6 +6,8 @@ import {
   UPLOAD_DATA_ACCEPT,
   UploadData,
   detectSupportedFormat,
+  extractPreviewTableFromCsv,
+  extractPreviewTablesFromRawFiles,
   validateUploadFiles,
 } from '../src/components/UploadData';
 
@@ -102,5 +104,70 @@ describe('UploadData component & CSV/XLSX validation', () => {
     expect(html).toContain('data-testid="upload-data-success-icon"');
     expect(html).toContain('class="fs-checkmark-path"');
     expect(html).not.toContain('data-testid="upload-data-upload-icon"');
+  });
+
+  it('extracts the first 3 rows from CSV and unpacked Excel tables while handling quoted values and numeric columns', () => {
+    const csv = [
+      '\uFEFFDate,Merchant,Category,Amount',
+      '2025-01-05,"Blue Bottle, Inc.",Coffee,-6.75',
+      '2025-01-06,AWS Cloud,Infrastructure,-420.50',
+      '2025-01-07,Stripe Payout,Revenue,9500.00',
+      '2025-01-08,Figma,Software,-45.00',
+      '2025-01-09,Delta Air,Travel,-610.00',
+    ].join('\n');
+
+    const table = extractPreviewTableFromCsv(csv, 'fy2025.csv', 3);
+    expect(table).not.toBeNull();
+    expect(table?.headers).toEqual(['Date', 'Merchant', 'Category', 'Amount']);
+    expect(table?.rows).toHaveLength(3);
+    expect(table?.totalRows).toBe(5);
+    expect(table?.columnCount).toBe(4);
+    expect(table?.rows[0]).toEqual(['2025-01-05', 'Blue Bottle, Inc.', 'Coffee', '-6.75']);
+    expect(table?.rows[2]).toEqual(['2025-01-07', 'Stripe Payout', 'Revenue', '9500.00']);
+    expect(table?.numericColumns).toEqual([false, false, false, true]);
+
+    const rawTables = extractPreviewTablesFromRawFiles(
+      [
+        {
+          name: 'workbook.xlsx [Ledger]',
+          mimeType: 'text/csv',
+          content: csv,
+          encoding: 'utf8',
+        },
+      ],
+      3
+    );
+    expect(rawTables).toHaveLength(1);
+    expect(rawTables[0]?.sourceName).toBe('workbook.xlsx [Ledger]');
+  });
+
+  it('renders the mini-preview table showing headers and the first 3 rows of processed data', () => {
+    const table = extractPreviewTableFromCsv(
+      [
+        'Date,Merchant,Amount',
+        '2025-01-05,AWS Cloud,-420.50',
+        '2025-01-06,Stripe Payout,9500.00',
+        '2025-01-07,Vercel,-120.00',
+        '2025-01-08,Linear,-80.00',
+      ].join('\n'),
+      'q1_ledger.csv',
+      3
+    )!;
+
+    const html = renderToStaticMarkup(
+      createElement(UploadData, { processed: true, previewTables: [table] })
+    );
+
+    expect(html).toContain('data-testid="upload-data-preview-section"');
+    expect(html).toContain('data-testid="upload-data-preview-table"');
+    expect(html).toContain('Showing first 3 of 4 rows · 3 columns');
+    expect(html).toContain('data-testid="upload-data-preview-row-0"');
+    expect(html).toContain('data-testid="upload-data-preview-row-1"');
+    expect(html).toContain('data-testid="upload-data-preview-row-2"');
+    expect(html).not.toContain('data-testid="upload-data-preview-row-3"');
+    expect(html).toContain('AWS Cloud');
+    expect(html).toContain('Vercel');
+    expect(html).not.toContain('Linear');
+    expect(html).toContain('class="fs-preview-num"');
   });
 });

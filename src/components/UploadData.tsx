@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import type { RawIngestFile } from '../../contracts/index.js';
+import { parseCsvLine } from '../../pipeline/parse.js';
 import {
   formatFileSizeBytes,
   getFileExtension,
@@ -73,6 +74,15 @@ export interface UploadValidationResult {
   readonly matchedFormats: readonly SupportedUploadFormat[];
 }
 
+export interface DataPreviewTable {
+  readonly sourceName: string;
+  readonly headers: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+  readonly totalRows: number;
+  readonly columnCount: number;
+  readonly numericColumns: readonly boolean[];
+}
+
 export interface UploadDataProps {
   /** Label shown persistently above the dropzone. */
   label?: string;
@@ -86,6 +96,10 @@ export interface UploadDataProps {
   busy?: boolean;
   /** Optional maximum file size in bytes per file. Defaults to 25 MB. */
   maxFileSizeBytes?: number;
+  /** Maximum number of sample data rows to display in the mini-preview table. Defaults to 3. */
+  previewRowLimit?: number;
+  /** Optional pre-parsed preview tables (useful for controlled usage or testing). */
+  previewTables?: readonly DataPreviewTable[];
   /** Whether to unpack CSV/XLSX files into RawIngestFile tables locally. Defaults to true. */
   preparePayload?: boolean;
   /** Optional extra CSS class on the outer .fs-upload-box container. */
@@ -177,6 +191,99 @@ export function validateUploadFiles(
   };
 }
 
+function detectDelimiter(headerLine: string): string {
+  const candidates = [',', '\t', ';'] as const;
+  let best: string = ',';
+  let bestCount = parseCsvLine(headerLine, ',').length;
+  for (const delim of candidates.slice(1)) {
+    const count = parseCsvLine(headerLine, delim).length;
+    if (count > bestCount) {
+      best = delim;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
+function isNumericDisplayValue(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  return /^[+-]?(?:[$€£¥]|US\$)?\s*\d{1,3}(?:,\d{3})*(?:\.\d+)?%?$|^[+-]?(?:[$€£¥]|US\$)?\s*\d+(?:\.\d+)?%?$/.test(
+    trimmed
+  );
+}
+
+/**
+ * Extracts header columns and the first `maxRows` (default 3) data rows from a UTF-8 CSV/TSV string
+ * (including XLSX workbooks unpacked to CSV by `readBrowserFiles`).
+ */
+export function extractPreviewTableFromCsv(
+  csvContent: string,
+  sourceName: string,
+  maxRows = 3
+): DataPreviewTable | null {
+  const normalized = csvContent.replace(/^\uFEFF/, '');
+  const lines = normalized.split(/\r?\n/).filter((line) => line.trim().length > 0);
+  if (lines.length === 0) return null;
+
+  const delimiter = detectDelimiter(lines[0]!);
+  const rawHeaders = parseCsvLine(lines[0]!, delimiter).map((cell) => cell.trim());
+  const dataLines = lines.slice(1);
+  const previewLines = dataLines.slice(0, Math.max(0, maxRows));
+  const parsedRows = previewLines.map((line) =>
+    parseCsvLine(line, delimiter).map((cell) => cell.trim())
+  );
+
+  const columnCount = Math.max(
+    rawHeaders.length,
+    ...parsedRows.map((row) => row.length)
+  );
+  if (columnCount === 0) return null;
+
+  const headers: string[] = [];
+  for (let col = 0; col < columnCount; col++) {
+    const label = rawHeaders[col];
+    headers.push(label && label.length > 0 ? label : `Column ${col + 1}`);
+  }
+
+  const rows: string[][] = parsedRows.map((row) => {
+    const padded: string[] = [];
+    for (let col = 0; col < columnCount; col++) {
+      padded.push(row[col] ?? '');
+    }
+    return padded;
+  });
+
+  const numericColumns = headers.map((_, colIdx) => {
+    const nonEmpty = rows.map((row) => row[colIdx] ?? '').filter((val) => val.length > 0);
+    return nonEmpty.length > 0 && nonEmpty.every((val) => isNumericDisplayValue(val));
+  });
+
+  return {
+    sourceName,
+    headers,
+    rows,
+    totalRows: dataLines.length,
+    columnCount,
+    numericColumns,
+  };
+}
+
+export function extractPreviewTablesFromRawFiles(
+  rawFiles: readonly RawIngestFile[],
+  maxRows = 3
+): DataPreviewTable[] {
+  const tables: DataPreviewTable[] = [];
+  for (const rf of rawFiles) {
+    if (rf.encoding === 'base64' || !rf.content) continue;
+    const table = extractPreviewTableFromCsv(rf.content, rf.name, maxRows);
+    if (table) {
+      tables.push(table);
+    }
+  }
+  return tables;
+}
+
 function estimateRowsFromRawFiles(rawFiles: readonly RawIngestFile[]): number {
   let total = 0;
   for (const rf of rawFiles) {
@@ -228,6 +335,8 @@ export function UploadData({
   disabled = false,
   busy = false,
   maxFileSizeBytes = DEFAULT_MAX_FILE_SIZE_BYTES,
+  previewRowLimit = 3,
+  previewTables: externalPreviewTables,
   preparePayload = true,
   className = '',
   onFilesValidated,
@@ -246,6 +355,7 @@ export function UploadData({
   const [isPreparing, setIsPreparing] = useState(false);
   const [isProcessed, setIsProcessed] = useState(false);
   const [successAnimKey, setSuccessAnimKey] = useState(0);
+  const [activePreviewIdx, setActivePreviewIdx] = useState(0);
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
   const [preparedPayload, setPreparedPayload] = useState<PreparedUploadPayload | null>(null);
   const [validation, setValidation] = useState<UploadValidationResult | null>(null);
@@ -294,6 +404,7 @@ export function UploadData({
       const validList = [...result.validFiles];
       setStagedFiles(validList);
       setIsProcessed(false);
+      setActivePreviewIdx(0);
       onFilesValidated?.(validList, result);
 
       if (!preparePayload) {
@@ -412,6 +523,7 @@ export function UploadData({
     setValidation(null);
     setReadError(null);
     setIsProcessed(false);
+    setActivePreviewIdx(0);
     if (inputRef.current) {
       inputRef.current.value = '';
     }
@@ -471,6 +583,20 @@ export function UploadData({
       );
     }
   }, [isLocked, onProcessFiles, preparedPayload, stagedFiles]);
+
+  const previewTables = useMemo<readonly DataPreviewTable[]>(() => {
+    if (externalPreviewTables && externalPreviewTables.length > 0) {
+      return externalPreviewTables;
+    }
+    if (!preparedPayload || preparedPayload.rawFiles.length === 0) {
+      return [];
+    }
+    return extractPreviewTablesFromRawFiles(preparedPayload.rawFiles, previewRowLimit);
+  }, [externalPreviewTables, preparedPayload, previewRowLimit]);
+
+  const safePreviewIdx =
+    previewTables.length > 0 ? Math.min(activePreviewIdx, previewTables.length - 1) : 0;
+  const activePreview = previewTables[safePreviewIdx] ?? null;
 
   const hasStagedFiles = stagedFiles.length > 0;
   const hasInvalidFiles = Boolean(validation && validation.invalidEntries.length > 0);
@@ -819,6 +945,101 @@ export function UploadData({
             );
           })}
 
+          {activePreview ? (
+            <div
+              className="fs-preview-section"
+              data-testid="upload-data-preview-section"
+              aria-label="Preview of first rows in uploaded dataset"
+            >
+              <div className="fs-preview-header">
+                <span className="fs-preview-title">
+                  Data preview{previewTables.length > 1 ? ` — ${activePreview.sourceName}` : ''}
+                </span>
+                <span className="fs-preview-meta" data-testid="upload-data-preview-meta">
+                  Showing first {activePreview.rows.length} of{' '}
+                  {activePreview.totalRows.toLocaleString('en-US')}{' '}
+                  {activePreview.totalRows === 1 ? 'row' : 'rows'} · {activePreview.columnCount}{' '}
+                  {activePreview.columnCount === 1 ? 'column' : 'columns'}
+                </span>
+              </div>
+
+              {previewTables.length > 1 ? (
+                <div className="fs-preview-tabs" role="tablist" aria-label="Preview sheets">
+                  {previewTables.map((tbl, tblIdx) => (
+                    <button
+                      key={`${tbl.sourceName}-${tblIdx}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={tblIdx === safePreviewIdx}
+                      className={`fs-preview-tab ${tblIdx === safePreviewIdx ? 'is-active' : ''}`}
+                      onClick={() => setActivePreviewIdx(tblIdx)}
+                    >
+                      {tbl.sourceName}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="fs-preview-scroll">
+                <table className="fs-preview-table" data-testid="upload-data-preview-table">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="fs-preview-row-idx" aria-label="Row number">
+                        #
+                      </th>
+                      {activePreview.headers.map((header, colIdx) => (
+                        <th
+                          key={`${header}-${colIdx}`}
+                          scope="col"
+                          className={
+                            activePreview.numericColumns[colIdx] ? 'fs-preview-num' : undefined
+                          }
+                        >
+                          {header}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activePreview.rows.length > 0 ? (
+                      activePreview.rows.map((row, rowIdx) => (
+                        <tr key={`preview-row-${rowIdx}`} data-testid={`upload-data-preview-row-${rowIdx}`}>
+                          <td className="fs-preview-row-idx">{rowIdx + 1}</td>
+                          {row.map((cell, colIdx) => (
+                            <td
+                              key={`cell-${rowIdx}-${colIdx}`}
+                              title={cell || undefined}
+                              className={
+                                activePreview.numericColumns[colIdx] ? 'fs-preview-num' : undefined
+                              }
+                            >
+                              {cell ? (
+                                cell
+                              ) : (
+                                <span className="fs-preview-empty" aria-label="empty">
+                                  —
+                                </span>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td
+                          colSpan={activePreview.headers.length + 1}
+                          className="fs-preview-empty"
+                        >
+                          Header row detected, but no data rows found yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
           <div className="fs-file-actions">
             {onProcessFiles ? (
               <button
@@ -849,6 +1070,72 @@ export function UploadData({
             >
               Remove
             </button>
+          </div>
+        </div>
+      ) : activePreview ? (
+        <div className="fs-file-staged-list" data-testid="upload-data-preview-only-card">
+          <div
+            className="fs-preview-section"
+            data-testid="upload-data-preview-section"
+            aria-label="Preview of first rows in uploaded dataset"
+          >
+            <div className="fs-preview-header">
+              <span className="fs-preview-title">
+                Data preview — {activePreview.sourceName}
+              </span>
+              <span className="fs-preview-meta" data-testid="upload-data-preview-meta">
+                Showing first {activePreview.rows.length} of{' '}
+                {activePreview.totalRows.toLocaleString('en-US')}{' '}
+                {activePreview.totalRows === 1 ? 'row' : 'rows'} · {activePreview.columnCount}{' '}
+                {activePreview.columnCount === 1 ? 'column' : 'columns'}
+              </span>
+            </div>
+            <div className="fs-preview-scroll">
+              <table className="fs-preview-table" data-testid="upload-data-preview-table">
+                <thead>
+                  <tr>
+                    <th scope="col" className="fs-preview-row-idx" aria-label="Row number">
+                      #
+                    </th>
+                    {activePreview.headers.map((header, colIdx) => (
+                      <th
+                        key={`${header}-${colIdx}`}
+                        scope="col"
+                        className={
+                          activePreview.numericColumns[colIdx] ? 'fs-preview-num' : undefined
+                        }
+                      >
+                        {header}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {activePreview.rows.map((row, rowIdx) => (
+                    <tr key={`preview-row-${rowIdx}`} data-testid={`upload-data-preview-row-${rowIdx}`}>
+                      <td className="fs-preview-row-idx">{rowIdx + 1}</td>
+                      {row.map((cell, colIdx) => (
+                        <td
+                          key={`cell-${rowIdx}-${colIdx}`}
+                          title={cell || undefined}
+                          className={
+                            activePreview.numericColumns[colIdx] ? 'fs-preview-num' : undefined
+                          }
+                        >
+                          {cell ? (
+                            cell
+                          ) : (
+                            <span className="fs-preview-empty" aria-label="empty">
+                              —
+                            </span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       ) : null}
