@@ -84,6 +84,8 @@ describe('UploadData component & CSV/XLSX validation', () => {
     expect(html).toContain('class="fs-upload-box"');
     expect(html).toContain('class="fs-dropzone"');
     expect(html).toContain('data-testid="upload-data-dropzone"');
+    expect(html).toContain('data-testid="upload-data-upload-icon"');
+    expect(html).not.toContain('data-testid="upload-data-success-icon"');
     expect(html).toContain(`accept="${UPLOAD_DATA_ACCEPT}"`);
     expect(html).toContain('Supported file types');
     expect(html).toContain('data-testid="upload-data-supported-types"');
@@ -91,5 +93,14 @@ describe('UploadData component & CSV/XLSX validation', () => {
       expect(html).toContain(spec.extension);
       expect(html).toContain(spec.label);
     }
+  });
+
+  it('replaces the dropzone upload icon with the animated success checkmark when processed', () => {
+    const html = renderToStaticMarkup(createElement(UploadData, { processed: true }));
+
+    expect(html).toContain('class="fs-dropzone-icon is-success"');
+    expect(html).toContain('data-testid="upload-data-success-icon"');
+    expect(html).toContain('class="fs-checkmark-path"');
+    expect(html).not.toContain('data-testid="upload-data-upload-icon"');
   });
 });

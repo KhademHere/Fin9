@@ -197,6 +197,8 @@ describe('FileUploadInput component', () => {
     expect(fileInput).not.toBeNull();
     expect(fileInput?.getAttribute('accept')).toContain('.csv');
     expect(fileInput?.getAttribute('accept')).toContain('.xlsx');
+    expect(host.querySelector('[data-testid="dropzone-upload-icon"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="dropzone-success-icon"]')).toBeNull();
 
     const csvFile = createMockFile(
       'acme_q4_ledger.csv',
@@ -210,6 +212,11 @@ describe('FileUploadInput component', () => {
     expect(upload.getSelectedFileNames()).toEqual(['acme_q4_ledger.csv']);
     expect(upload.getPreparedFiles().length).toBe(1);
     expect(upload.getPreparedFiles()[0]?.name).toBe('acme_q4_ledger.csv');
+
+    const successIcon = host.querySelector('[data-testid="dropzone-success-icon"]');
+    expect(successIcon).not.toBeNull();
+    expect(successIcon?.classList.contains('is-success')).toBe(true);
+    expect(host.querySelector('[data-testid="dropzone-upload-icon"]')).toBeNull();
 
     const fileNameEl = host.querySelector('#byo-selected-filename');
     expect(fileNameEl?.textContent?.trim()).toBe('acme_q4_ledger.csv');
@@ -241,9 +248,11 @@ describe('FileUploadInput component', () => {
     expect(upload.hasPreparedFiles()).toBe(false);
     expect(onError).toHaveBeenCalledTimes(1);
     expect(host.querySelector('#byo-file-error')?.textContent).toContain('Unsupported file type');
+    expect(host.querySelector('[data-testid="dropzone-success-icon"]')).toBeNull();
 
     upload.clear();
     expect(onCleared).toHaveBeenCalledTimes(1);
     expect(host.querySelector('#byo-file-error')).toBeNull();
+    expect(host.querySelector('[data-testid="dropzone-upload-icon"]')).not.toBeNull();
   });
 });

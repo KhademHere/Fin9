@@ -306,6 +306,25 @@ export class FileUploadInput {
       ? `${formatFileSizeBytes(payload.totalBytes)} staged · click or press Enter to choose another .csv, .xlsx, or .xls file`
       : 'Or click to browse from your computer · supports .csv, .xlsx, and .xls';
 
+    const showSuccessIcon = Boolean(payload && !this.preparing && !this.errorMessage);
+    const dropzoneIconHtml = showSuccessIcon
+      ? `
+          <span class="fs-dropzone-icon is-success" data-testid="dropzone-success-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <path class="fs-checkmark-path" d="M5 13l4 4L19 7" />
+            </svg>
+          </span>
+        `
+      : `
+          <span class="fs-dropzone-icon" data-testid="dropzone-upload-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </span>
+        `;
+
     this.containerEl.innerHTML = `
       <div class="fs-upload-box" data-testid="file-upload-component">
         <div>
@@ -320,13 +339,7 @@ export class FileUploadInput {
           tabindex="0"
           aria-label="Upload a CSV or Excel file"
         >
-          <span class="fs-dropzone-icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="17 8 12 3 7 8" />
-              <line x1="12" y1="3" x2="12" y2="15" />
-            </svg>
-          </span>
+          ${dropzoneIconHtml}
           <div class="fs-dropzone-title">${escapeHtml(dropzoneTitle)}</div>
           <div class="fs-dropzone-sub">${escapeHtml(dropzoneSub)}</div>
         </div>

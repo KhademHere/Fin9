@@ -99,6 +99,8 @@ export interface UploadDataProps {
     files: File[],
     payload: PreparedUploadPayload | null
   ) => void | Promise<void>;
+  /** Optional external indicator that staged files have been processed and validated. */
+  processed?: boolean;
   /** Fires when one or more files fail validation. */
   onValidationError?: (invalidEntries: readonly UploadValidationEntry[]) => void;
   /** Fires when staged files and validation state are cleared. */
@@ -231,6 +233,7 @@ export function UploadData({
   onFilesValidated,
   onFilesPrepared,
   onProcessFiles,
+  processed = false,
   onValidationError,
   onClear,
 }: UploadDataProps) {
@@ -241,6 +244,8 @@ export function UploadData({
 
   const [isDragOver, setIsDragOver] = useState(false);
   const [isPreparing, setIsPreparing] = useState(false);
+  const [isProcessed, setIsProcessed] = useState(false);
+  const [successAnimKey, setSuccessAnimKey] = useState(0);
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
   const [preparedPayload, setPreparedPayload] = useState<PreparedUploadPayload | null>(null);
   const [validation, setValidation] = useState<UploadValidationResult | null>(null);
@@ -288,10 +293,14 @@ export function UploadData({
 
       const validList = [...result.validFiles];
       setStagedFiles(validList);
+      setIsProcessed(false);
       onFilesValidated?.(validList, result);
 
       if (!preparePayload) {
         setPreparedPayload(null);
+        if (result.valid) {
+          setSuccessAnimKey((count) => count + 1);
+        }
         return;
       }
 
@@ -299,6 +308,9 @@ export function UploadData({
       try {
         const payload = await buildPreparedPayload(validList);
         setPreparedPayload(payload);
+        if (result.valid) {
+          setSuccessAnimKey((count) => count + 1);
+        }
         onFilesPrepared?.(payload);
       } catch (err) {
         const message =
@@ -399,6 +411,7 @@ export function UploadData({
     setPreparedPayload(null);
     setValidation(null);
     setReadError(null);
+    setIsProcessed(false);
     if (inputRef.current) {
       inputRef.current.value = '';
     }
@@ -446,13 +459,29 @@ export function UploadData({
     ]
   );
 
-  const handleProcessClick = useCallback(() => {
+  const handleProcessClick = useCallback(async () => {
     if (isLocked || stagedFiles.length === 0) return;
-    void onProcessFiles?.(stagedFiles, preparedPayload);
+    try {
+      await onProcessFiles?.(stagedFiles, preparedPayload);
+      setIsProcessed(true);
+      setSuccessAnimKey((count) => count + 1);
+    } catch (err) {
+      setReadError(
+        err instanceof Error ? err.message : 'Unable to process the selected dataset.'
+      );
+    }
   }, [isLocked, onProcessFiles, preparedPayload, stagedFiles]);
 
   const hasStagedFiles = stagedFiles.length > 0;
   const hasInvalidFiles = Boolean(validation && validation.invalidEntries.length > 0);
+  const showSuccessCheckmark =
+    processed ||
+    isProcessed ||
+    (hasStagedFiles &&
+      !isPreparing &&
+      !readError &&
+      !hasInvalidFiles &&
+      (!preparePayload || preparedPayload !== null));
   const validationStateClass = hasInvalidFiles || readError
     ? 'is-error'
     : hasStagedFiles
@@ -518,21 +547,45 @@ export function UploadData({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        <span className="fs-dropzone-icon" aria-hidden="true">
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
+        <span
+          key={showSuccessCheckmark ? `success-${successAnimKey}` : 'upload-icon'}
+          className={['fs-dropzone-icon', showSuccessCheckmark ? 'is-success' : '']
+            .filter(Boolean)
+            .join(' ')}
+          data-testid={
+            showSuccessCheckmark ? 'upload-data-success-icon' : 'upload-data-upload-icon'
+          }
+          aria-hidden="true"
+        >
+          {showSuccessCheckmark ? (
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path className="fs-checkmark-path" d="M5 13l4 4L19 7" />
+            </svg>
+          ) : (
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          )}
         </span>
         <div className="fs-dropzone-title">{dropzoneTitle}</div>
         <div className="fs-dropzone-sub">{dropzoneSubtitle}</div>
@@ -772,7 +825,7 @@ export function UploadData({
                 type="button"
                 className="fs-btn fs-btn-primary"
                 disabled={isLocked}
-                onClick={handleProcessClick}
+                onClick={() => void handleProcessClick()}
                 data-testid="upload-data-process-btn"
               >
                 {busy ? 'Processing…' : 'Process dataset'}
