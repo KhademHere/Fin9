@@ -832,7 +832,7 @@ export class StoryPlayer {
           <label for="askin" style="cursor:pointer;">ASK A QUESTION ABOUT YOUR FINANCIAL LEDGER</label>
           <button type="button" id="ask-close-btn" data-testid="ask-close-btn" class="fs-btn fs-btn-secondary" style="font-size:13px;min-height:36px;padding:6px 14px;cursor:pointer;">← Back to story</button>
         </div>
-        <input class="tx ia" id="askin" data-testid="ask-input" autocomplete="off" spellcheck="false" placeholder="Ask your ledger anything…" style="position:absolute;left:28px;top:64px;width:1500px;height:84px;padding:0 20px;background:#FFFFFF;border:1.5px solid #A5668B;border-radius:10px;font-size:40px;font-weight:500;letter-spacing:-0.02em;color:#0E103D;caret-color:#69306D;" />
+        <input class="tx ia" id="askin" data-testid="ask-input" autocomplete="off" spellcheck="false" placeholder="What was our total revenue last month?" style="position:absolute;left:28px;top:64px;width:1500px;height:84px;padding:0 20px;background:#FFFFFF;border:1.5px solid #A5668B;border-radius:10px;font-size:40px;font-weight:500;letter-spacing:-0.02em;color:#0E103D;caret-color:#69306D;" />
         <button type="button" class="tx ia fs-btn fs-btn-primary mag" id="askgo" data-testid="ask-submit-btn" style="position:absolute;right:28px;top:64px;width:214px;height:84px;border-radius:10px;font-family:'Plus Jakarta Sans',sans-serif;font-size:17px;font-weight:700;cursor:pointer;">Ask ↵</button>
       </div>
       <div class="tx ia" id="asks" style="position:absolute;left:64px;top:276px;display:flex;gap:10px;flex-wrap:wrap;width:1792px;pointer-events:auto;">${chipsHtml}</div>

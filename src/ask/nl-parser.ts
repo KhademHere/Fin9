@@ -283,11 +283,16 @@ function extractMerchants(question: string, transactions?: readonly Transaction[
 
   aliasPairs.sort((a, b) => b.alias.length - a.alias.length);
 
+  let remainingNorm = norm;
   for (const { alias, canonical } of aliasPairs) {
     if (matched.some((existing) => existing.toLowerCase() === canonical.toLowerCase())) continue;
     const re = new RegExp(`(?:^|\\b)${escapeRegex(alias)}(?:\\b|$)`, 'i');
-    if (re.test(norm)) {
+    if (re.test(remainingNorm)) {
       matched.push(canonical);
+      remainingNorm = remainingNorm.replace(
+        new RegExp(`(?:^|\\b)${escapeRegex(alias)}(?:\\b|$)`, 'gi'),
+        ' '
+      );
     }
   }
 
@@ -354,6 +359,50 @@ function extractDateRange(
     }
   }
   const yearForMonth = (m: number): number => monthYearMap.get(m) ?? year;
+
+  // Check relative month phrases ("last month", "previous month", "this month", "latest month")
+  const wantsLastMonth = /\b(last\s+month|previous\s+month|prior\s+month|past\s+month)\b/i.test(q);
+  const wantsThisMonth = /\b(this\s+month|current\s+month|latest\s+month|most\s+recent\s+month)\b/i.test(q);
+  if (wantsLastMonth || wantsThisMonth) {
+    const distinctMonths =
+      transactions && transactions.length > 0
+        ? Array.from(
+            new Set(
+              transactions
+                .map((t) => t.date.slice(0, 7))
+                .filter((ym) => /^\d{4}-\d{2}$/.test(ym))
+            )
+          ).sort()
+        : [];
+
+    let targetYear = year;
+    let targetMonthIdx = 11; // Default to December of ledger year
+
+    if (distinctMonths.length > 0) {
+      const latestYm = distinctMonths[distinctMonths.length - 1]!;
+      const now = new Date();
+      const currentCalYm = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+      const chosenYm =
+        wantsLastMonth && latestYm === currentCalYm && distinctMonths.length >= 2
+          ? distinctMonths[distinctMonths.length - 2]!
+          : latestYm;
+      const parsedY = Number.parseInt(chosenYm.slice(0, 4), 10);
+      const parsedM = Number.parseInt(chosenYm.slice(5, 7), 10) - 1;
+      if (Number.isFinite(parsedY) && parsedM >= 0 && parsedM <= 11) {
+        targetYear = parsedY;
+        targetMonthIdx = parsedM;
+      }
+    }
+
+    const monthDays = getMonthDays(targetYear);
+    const mm = String(targetMonthIdx + 1).padStart(2, '0');
+    const lastDay = monthDays[targetMonthIdx]!;
+    return {
+      date_from: `${targetYear}-${mm}-01`,
+      date_to: `${targetYear}-${mm}-${String(lastDay).padStart(2, '0')}`,
+      label: `1–${lastDay} ${MONTH_NAMES_FULL[targetMonthIdx]} ${targetYear}`,
+    };
+  }
 
   // Check quarters first (Q1..Q4)
   if (/\b(q1|first\s+quarter|quarter\s+1)\b/i.test(q)) {

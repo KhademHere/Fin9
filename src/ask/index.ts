@@ -20,7 +20,7 @@ export function answerQuestionDeterministically(
   question: string,
   transactions: readonly Transaction[]
 ): AskQueryResult {
-  const dsl = parseQuestionToDSL(question);
+  const dsl = parseQuestionToDSL(question, transactions);
   return executeAskQuery(dsl, transactions, {
     question,
     source: 'deterministic',
