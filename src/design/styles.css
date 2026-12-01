@@ -1436,6 +1436,129 @@ body.show-dev-bar #chnav {
   line-height: 1.5;
 }
 
+.fs-chart-annotation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-elevated);
+  color: var(--brand-indigo);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.fs-chart-annotation.is-peak {
+  border-color: var(--brand-plum);
+  background: var(--brand-lavender);
+}
+
+.fs-chart-annotation.is-anomaly {
+  border-color: var(--brand-plum);
+  background: var(--brand-rose);
+}
+
+.fs-chart-annotation-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.fs-chart-annotation-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-plum);
+  color: var(--brand-lavender);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.fs-chart-annotation-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fs-chart-annotation-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--brand-indigo);
+  line-height: 1.35;
+}
+
+.fs-chart-annotation-detail {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--brand-plum);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.fs-chart-annotation.is-anomaly .fs-chart-annotation-detail {
+  color: var(--brand-indigo);
+}
+
+.fs-chart-annotation-triggers {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fs-chart-trigger-btn {
+  min-height: 36px;
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--brand-indigo);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.fs-chart-trigger-btn:hover,
+.fs-chart-trigger-btn.is-active {
+  background: var(--brand-plum);
+  border-color: var(--brand-plum);
+  color: var(--brand-lavender);
+}
+
+.fs-chart-tooltip-callout {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fs-chart-tooltip-callout-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brand-plum);
+}
+
+.fs-chart-tooltip-callout-detail {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--brand-indigo);
+  line-height: 1.4;
+}
+
 /* ---------- 1920 × 1080 Desktop Stage & 390 × 844 Phone Stage ---------- */
 #stage-viewport {
   flex: 1;

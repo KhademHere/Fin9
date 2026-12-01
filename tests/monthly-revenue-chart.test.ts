@@ -67,6 +67,11 @@ describe('MonthlyRevenueChart & monthly revenue aggregation', () => {
     expect(summary.totalRevenueMinor).toBe(3750000);
     expect(summary.averageMonthlyMinor).toBe(1250000);
     expect(summary.peakMonth?.label).toBe('Mar');
+    expect(summary.peakMonth?.annotation?.kind).toBe('peak');
+    expect(summary.points[1]?.isAnomaly).toBe(true);
+    expect(summary.points[1]?.annotation?.kind).toBe('drop');
+    expect(summary.points[1]?.annotation?.headline).toContain('Zero-revenue anomaly');
+    expect(summary.anomalies.map((a) => a.monthKey)).toContain('2025-02');
     expect(summary.totalInflowCount).toBe(3);
   });
 
@@ -95,7 +100,7 @@ describe('MonthlyRevenueChart & monthly revenue aggregation', () => {
     expect(summary.totalRevenueMinor).toBe(8420000);
   });
 
-  it('renders populated MonthlyRevenueChart markup with summary stats and Recharts container', () => {
+  it('renders populated MonthlyRevenueChart markup with summary stats, annotation triggers, and Recharts container', () => {
     const txns = [
       makeTxn('t1', '2025-10-10', 1800000, 'in', 'Client A'),
       makeTxn('t2', '2025-11-10', 2500000, 'in', 'Client B'),
@@ -115,7 +120,38 @@ describe('MonthlyRevenueChart & monthly revenue aggregation', () => {
     expect(html).toContain('data-testid="monthly-revenue-total"');
     expect(html).toContain('$74,000');
     expect(html).toContain('Dec ($31,000)');
+    expect(html).toContain('data-testid="monthly-revenue-annotation"');
+    expect(html).toContain('data-testid="monthly-revenue-trigger-2025-12"');
     expect(html).toContain('recharts-responsive-container');
+  });
+
+  it('highlights peak revenue and anomaly annotations when hovering a flagged data point', () => {
+    const txns = [
+      makeTxn('t1', '2025-01-10', 2000000, 'in', 'Client A'),
+      makeTxn('t2', '2025-02-10', 50000, 'out', 'Hosting'),
+      makeTxn('t3', '2025-03-10', 4800000, 'in', 'Enterprise Deal'),
+      makeTxn('t4', '2025-04-10', 2100000, 'in', 'Client B'),
+    ];
+
+    const peakHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: txns,
+        initialHoveredMonthKey: '2025-03',
+      })
+    );
+    expect(peakHtml).toContain('class="fs-chart-annotation is-peak"');
+    expect(peakHtml).toContain('Peak revenue month — March 2025');
+    expect(peakHtml).toContain('$48,000');
+
+    const anomalyHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: txns,
+        initialHoveredMonthKey: '2025-02',
+      })
+    );
+    expect(anomalyHtml).toContain('class="fs-chart-annotation is-anomaly"');
+    expect(anomalyHtml).toContain('Zero-revenue anomaly — February 2025');
+    expect(anomalyHtml).toContain('data-testid="monthly-revenue-trigger-2025-02"');
   });
 
   it('renders clear empty state when no ledger transactions are uploaded', () => {
