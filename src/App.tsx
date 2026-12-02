@@ -6,7 +6,10 @@
 import { useCallback, useState } from 'react';
 import type { Transaction } from '../contracts/data.js';
 import { ingestFilesDeterministically } from '../pipeline/ingest-business.js';
-import { MonthlyRevenueChart } from './components/MonthlyRevenueChart';
+import {
+  MonthlyRevenueChart,
+  type RevenueChartViewMode,
+} from './components/MonthlyRevenueChart';
 import { NaturalLanguageQueryBar } from './components/NaturalLanguageQueryBar';
 import { UploadData } from './components/UploadData';
 import './design/styles.css';
@@ -16,12 +19,16 @@ export default function App() {
   const [transactions, setTransactions] = useState<readonly Transaction[]>([]);
   const [datasetName, setDatasetName] = useState<string | undefined>(undefined);
   const [processed, setProcessed] = useState(false);
+  const [chartViewMode, setChartViewMode] = useState<RevenueChartViewMode>('monthly');
+  const [priorYearOverlay, setPriorYearOverlay] = useState(false);
+  const [selectedPriorYear, setSelectedPriorYear] = useState<string | null>(null);
 
   const hydrateLedgerFromPayload = useCallback((payload: PreparedUploadPayload) => {
     const bundle = ingestFilesDeterministically(payload.rawFiles);
     setTransactions(bundle.transactions);
     setDatasetName(payload.primaryFileName);
     setProcessed(true);
+    setSelectedPriorYear(null);
   }, []);
 
   const handleProcessFiles = useCallback(
@@ -36,6 +43,8 @@ export default function App() {
     setTransactions([]);
     setDatasetName(undefined);
     setProcessed(false);
+    setPriorYearOverlay(false);
+    setSelectedPriorYear(null);
   }, []);
 
   return (
@@ -71,6 +80,12 @@ export default function App() {
         <MonthlyRevenueChart
           transactions={transactions}
           datasetName={datasetName}
+          viewMode={chartViewMode}
+          onViewModeChange={setChartViewMode}
+          priorYearOverlay={priorYearOverlay}
+          onPriorYearOverlayChange={setPriorYearOverlay}
+          selectedPriorYear={selectedPriorYear}
+          onSelectedPriorYearChange={setSelectedPriorYear}
         />
 
         <NaturalLanguageQueryBar

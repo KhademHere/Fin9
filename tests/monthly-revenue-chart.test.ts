@@ -4,8 +4,14 @@ import { describe, expect, it } from 'vitest';
 import type { Transaction } from '../contracts/data.js';
 import { ingestFilesDeterministically } from '../pipeline/ingest-business.js';
 import {
+  CHART_VIEW_OPTIONS,
   MonthlyRevenueChart,
+  computeCategoryRevenueBreakdown,
+  computeCategoryYoYOverlay,
   computeMonthlyRevenueTrends,
+  computeQuarterlyGrowthTrends,
+  computeQuarterlyYoYOverlay,
+  computeYearOverYearComparison,
 } from '../src/components/MonthlyRevenueChart';
 
 function makeTxn(
@@ -14,7 +20,7 @@ function makeTxn(
   amountMinor: number,
   direction: 'in' | 'out',
   merchant: string,
-  opts: { isTransfer?: boolean; isRefund?: boolean } = {}
+  opts: { isTransfer?: boolean; isRefund?: boolean; categoryLabel?: string } = {}
 ): Transaction {
   return {
     id,
@@ -26,6 +32,7 @@ function makeTxn(
     merchant_confidence: 1,
     raw_description: merchant.toUpperCase(),
     category: direction === 'in' ? 'income' : 'subscriptions',
+    category_label: opts.categoryLabel,
     category_confidence: 1,
     is_transfer: Boolean(opts.isTransfer),
     is_refund: Boolean(opts.isRefund),
@@ -100,7 +107,7 @@ describe('MonthlyRevenueChart & monthly revenue aggregation', () => {
     expect(summary.totalRevenueMinor).toBe(8420000);
   });
 
-  it('renders populated MonthlyRevenueChart markup with summary stats, annotation triggers, and Recharts container', () => {
+  it('renders populated MonthlyRevenueChart markup with summary stats, view toggles, annotation triggers, and Recharts container', () => {
     const txns = [
       makeTxn('t1', '2025-10-10', 1800000, 'in', 'Client A'),
       makeTxn('t2', '2025-11-10', 2500000, 'in', 'Client B'),
@@ -115,6 +122,10 @@ describe('MonthlyRevenueChart & monthly revenue aggregation', () => {
     );
 
     expect(html).toContain('data-testid="monthly-revenue-chart"');
+    expect(html).toContain('data-testid="chart-view-toolbar"');
+    expect(html).toContain('Year-over-Year');
+    expect(html).toContain('Quarterly Growth');
+    expect(html).toContain('Category Breakdown');
     expect(html).toContain('Monthly revenue trends');
     expect(html).toContain('from q4_revenue.csv');
     expect(html).toContain('data-testid="monthly-revenue-total"');
@@ -123,6 +134,12 @@ describe('MonthlyRevenueChart & monthly revenue aggregation', () => {
     expect(html).toContain('data-testid="monthly-revenue-annotation"');
     expect(html).toContain('data-testid="monthly-revenue-trigger-2025-12"');
     expect(html).toContain('recharts-responsive-container');
+    expect(CHART_VIEW_OPTIONS.map((o) => o.label)).toEqual([
+      'Monthly Trends',
+      'Year-over-Year',
+      'Quarterly Growth',
+      'Category Breakdown',
+    ]);
   });
 
   it('highlights peak revenue and anomaly annotations when hovering a flagged data point', () => {
@@ -161,5 +178,236 @@ describe('MonthlyRevenueChart & monthly revenue aggregation', () => {
 
     expect(html).toContain('data-testid="monthly-revenue-empty"');
     expect(html).toContain('Upload a CSV or Excel (.xlsx) ledger');
+    expect(html).toContain('data-testid="chart-view-toggles"');
+  });
+
+  it('computes and renders Year-over-Year comparisons for multi-year and single-year ledgers', () => {
+    const multiYearTxns: Transaction[] = [
+      makeTxn('y24-1', '2024-01-12', 1000000, 'in', 'Enterprise ARR'),
+      makeTxn('y24-2', '2024-02-12', 2000000, 'in', 'Enterprise ARR'),
+      makeTxn('y24-3', '2024-03-12', 1500000, 'in', 'Enterprise ARR'),
+      makeTxn('y25-1', '2025-01-12', 1600000, 'in', 'Enterprise ARR'),
+      makeTxn('y25-2', '2025-02-12', 1400000, 'in', 'Enterprise ARR'),
+      makeTxn('y25-3', '2025-03-12', 2700000, 'in', 'Enterprise ARR'),
+    ];
+
+    const yoy = computeYearOverYearComparison(multiYearTxns);
+    expect(yoy.hasComparisonYear).toBe(true);
+    expect(yoy.currentYear).toBe('2025');
+    expect(yoy.previousYear).toBe('2024');
+    expect(yoy.currentYearTotalMinor).toBe(5700000);
+    expect(yoy.previousYearTotalMinor).toBe(4500000);
+    expect(yoy.overallYoYDeltaPct).toBe(26.7);
+    expect(yoy.points.map((p) => p.label)).toEqual(['Jan', 'Feb', 'Mar']);
+    expect(yoy.points[1]?.yoyDeltaPct).toBe(-30);
+    expect(yoy.points[1]?.annotation?.kind).toBe('drop');
+    expect(yoy.peakPoint?.label).toBe('Mar');
+
+    const yoyHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: multiYearTxns,
+        viewMode: 'yoy',
+        initialHoveredKey: '02',
+      })
+    );
+    expect(yoyHtml).toContain('data-view="yoy"');
+    expect(yoyHtml).toContain('Year-over-Year revenue comparison');
+    expect(yoyHtml).toContain('2025 total');
+    expect(yoyHtml).toContain('2024 total');
+    expect(yoyHtml).toContain('$57,000');
+    expect(yoyHtml).toContain('$45,000');
+    expect(yoyHtml).toContain('Year-over-year decline — February');
+
+    const singleYear = computeYearOverYearComparison([
+      makeTxn('s1', '2025-01-10', 1200000, 'in', 'Stripe'),
+      makeTxn('s2', '2025-02-10', 1500000, 'in', 'Stripe'),
+    ]);
+    expect(singleYear.hasComparisonYear).toBe(false);
+    expect(singleYear.currentYear).toBe('2025');
+    expect(singleYear.previousYear).toBeNull();
+  });
+
+  it('computes and renders Quarterly Growth with QoQ velocity and acceleration annotations', () => {
+    const txns: Transaction[] = [
+      makeTxn('q1', '2025-02-15', 2000000, 'in', 'Stripe'),
+      makeTxn('q2', '2025-05-15', 3000000, 'in', 'Stripe'),
+      makeTxn('q3', '2025-08-15', 2100000, 'in', 'Stripe'),
+      makeTxn('q4', '2025-11-15', 4200000, 'in', 'Enterprise ARR'),
+    ];
+
+    const quarterly = computeQuarterlyGrowthTrends(txns);
+    expect(quarterly.points.map((p) => p.quarterKey)).toEqual([
+      '2025-Q1',
+      '2025-Q2',
+      '2025-Q3',
+      '2025-Q4',
+    ]);
+    expect(quarterly.points[1]?.qoqDeltaPct).toBe(50);
+    expect(quarterly.points[1]?.annotation?.kind).toBe('surge');
+    expect(quarterly.points[2]?.qoqDeltaPct).toBe(-30);
+    expect(quarterly.points[2]?.annotation?.kind).toBe('drop');
+    expect(quarterly.peakQuarter?.quarterKey).toBe('2025-Q4');
+    expect(quarterly.latestQoQDeltaPct).toBe(100);
+
+    const html = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: txns,
+        viewMode: 'quarterly',
+        initialHoveredKey: '2025-Q4',
+      })
+    );
+    expect(html).toContain('data-view="quarterly"');
+    expect(html).toContain('Quarterly revenue growth');
+    expect(html).toContain('data-testid="quarterly-latest-qoq"');
+    expect(html).toContain('+100.0%');
+    expect(html).toContain('Peak revenue quarter — Q4 2025 (Oct–Dec)');
+  });
+
+  it('computes and renders Category Breakdown across explicit categories and single-category revenue streams', () => {
+    const categorizedTxns: Transaction[] = [
+      makeTxn('c1', '2025-01-10', 5000000, 'in', 'Enterprise Wire', {
+        categoryLabel: 'Enterprise ARR',
+      }),
+      makeTxn('c2', '2025-02-10', 2200000, 'in', 'Stripe Billing', {
+        categoryLabel: 'Self-Serve SaaS',
+      }),
+      makeTxn('c3', '2025-03-10', 800000, 'in', 'Advisory Retainer', {
+        categoryLabel: 'Professional Services',
+      }),
+    ];
+
+    const catBreakdown = computeCategoryRevenueBreakdown(categorizedTxns);
+    expect(catBreakdown.groupingBasis).toBe('category');
+    expect(catBreakdown.points.map((p) => p.fullLabel)).toEqual([
+      'Enterprise ARR',
+      'Self-Serve SaaS',
+      'Professional Services',
+    ]);
+    expect(catBreakdown.points[0]?.sharePct).toBe(62.5);
+    expect(catBreakdown.topCategory?.fullLabel).toBe('Enterprise ARR');
+
+    const catHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: categorizedTxns,
+        viewMode: 'category',
+      })
+    );
+    expect(catHtml).toContain('data-view="category"');
+    expect(catHtml).toContain('Revenue category breakdown');
+    expect(catHtml).toContain('Enterprise ARR (62.5%)');
+
+    // When all inflows share one generic category ("Revenue & ARR"), group by stream
+    const singleCategoryTxns: Transaction[] = [
+      makeTxn('s1', '2025-01-03', 3000000, 'in', 'Stripe Settlement', {
+        categoryLabel: 'Revenue & ARR',
+      }),
+      makeTxn('s2', '2025-01-18', 1000000, 'in', 'Enterprise ARR', {
+        categoryLabel: 'Revenue & ARR',
+      }),
+    ];
+    const streamBreakdown = computeCategoryRevenueBreakdown(singleCategoryTxns);
+    expect(streamBreakdown.groupingBasis).toBe('stream');
+    expect(streamBreakdown.sourceCategoryName).toBe('Revenue & ARR');
+    expect(streamBreakdown.points.map((p) => p.fullLabel)).toEqual([
+      'Stripe Settlement',
+      'Enterprise ARR',
+    ]);
+    expect(streamBreakdown.points[0]?.sharePct).toBe(75);
+  });
+
+  it('allows selecting a specific previous year to overlay a Prior Year vs Current Year comparison in Monthly Trends', () => {
+    const threeYearTxns: Transaction[] = [
+      makeTxn('y23-1', '2023-01-10', 800000, 'in', 'Enterprise ARR', {
+        categoryLabel: 'Enterprise ARR',
+      }),
+      makeTxn('y23-2', '2023-02-10', 900000, 'in', 'Self-Serve', {
+        categoryLabel: 'Self-Serve SaaS',
+      }),
+      makeTxn('y24-1', '2024-01-10', 1100000, 'in', 'Enterprise ARR', {
+        categoryLabel: 'Enterprise ARR',
+      }),
+      makeTxn('y24-2', '2024-02-10', 1300000, 'in', 'Self-Serve', {
+        categoryLabel: 'Self-Serve SaaS',
+      }),
+      makeTxn('y25-1', '2025-01-10', 1600000, 'in', 'Enterprise ARR', {
+        categoryLabel: 'Enterprise ARR',
+      }),
+      makeTxn('y25-2', '2025-02-10', 1800000, 'in', 'Self-Serve', {
+        categoryLabel: 'Self-Serve SaaS',
+      }),
+    ];
+
+    const vs2023 = computeYearOverYearComparison(threeYearTxns, '2023');
+    expect(vs2023.currentYear).toBe('2025');
+    expect(vs2023.previousYear).toBe('2023');
+    expect(vs2023.previousYearOptions).toEqual(['2024', '2023']);
+    expect(vs2023.currentYearTotalMinor).toBe(3400000);
+    expect(vs2023.previousYearTotalMinor).toBe(1700000);
+    expect(vs2023.overallYoYDeltaPct).toBe(100);
+
+    const monthlyOverlayHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: threeYearTxns,
+        viewMode: 'monthly',
+        priorYearOverlay: true,
+        selectedPriorYear: '2023',
+      })
+    );
+    expect(monthlyOverlayHtml).toContain('data-overlay="prior-year"');
+    expect(monthlyOverlayHtml).toContain('data-prior-year="2023"');
+    expect(monthlyOverlayHtml).toContain('data-testid="prior-year-overlay-toggle"');
+    expect(monthlyOverlayHtml).toContain('data-testid="prior-year-select"');
+    expect(monthlyOverlayHtml).toContain('Monthly revenue — Prior Year (2023) vs Current Year (2025)');
+    expect(monthlyOverlayHtml).toContain('Current Year (2025)');
+    expect(monthlyOverlayHtml).toContain('Prior Year (2023)');
+    expect(monthlyOverlayHtml).toContain('+100.0%');
+
+    // Quarterly overlay against selected prior year 2023
+    const qOverlay = computeQuarterlyYoYOverlay(threeYearTxns, '2023');
+    expect(qOverlay.previousYear).toBe('2023');
+    expect(qOverlay.points).toHaveLength(1);
+    expect(qOverlay.points[0]?.quarterKey).toBe('Q1');
+    expect(qOverlay.points[0]?.yoyDeltaPct).toBe(100);
+
+    const quarterlyOverlayHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: threeYearTxns,
+        viewMode: 'quarterly',
+        priorYearOverlay: true,
+        selectedPriorYear: '2023',
+      })
+    );
+    expect(quarterlyOverlayHtml).toContain('Quarterly revenue — Prior Year (2023) vs Current Year (2025)');
+    expect(quarterlyOverlayHtml).toContain('data-testid="quarterly-yoy-summary"');
+
+    // Category overlay against selected prior year 2023
+    const catOverlay = computeCategoryYoYOverlay(threeYearTxns, '2023');
+    expect(catOverlay.previousYear).toBe('2023');
+    expect(catOverlay.points.map((p) => p.fullLabel)).toEqual([
+      'Self-Serve SaaS',
+      'Enterprise ARR',
+    ]);
+    expect(catOverlay.points[0]?.yoyDeltaPct).toBe(100);
+    expect(catOverlay.points[1]?.yoyDeltaPct).toBe(100);
+
+    const categoryOverlayHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: threeYearTxns,
+        viewMode: 'category',
+        priorYearOverlay: true,
+        selectedPriorYear: '2023',
+      })
+    );
+    expect(categoryOverlayHtml).toContain('Category revenue — Prior Year (2023) vs Current Year (2025)');
+    expect(categoryOverlayHtml).toContain('data-testid="category-yoy-summary"');
+
+    // Single-year ledger cleanly disables overlay with explanatory note
+    const singleYearHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: [makeTxn('s1', '2025-01-10', 1200000, 'in', 'Stripe')],
+      })
+    );
+    expect(singleYearHtml).toContain('data-testid="prior-year-unavailable-note"');
+    expect(singleYearHtml).toContain('Single-year ledger (2025)');
   });
 });
