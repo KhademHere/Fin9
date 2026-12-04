@@ -295,44 +295,44 @@ export class StoryPlayer {
     style.id = 'sam-2025-player-styles';
     style.textContent = `
       :root, [data-theme="light"] {
+        --brand-plum: #69306D;
         --brand-lavender: #F2D7EE;
         --brand-rose: #D3BCC0;
-        --brand-mauve: #A5668B;
-        --brand-plum: #69306D;
+        --brand-mauve: #8B5A8E;
         --brand-indigo: #0E103D;
-        --bg-canvas: #FAF6FA;
+        --bg-canvas: #F8F9FB;
         --bg-surface: #FFFFFF;
-        --bg-surface-highlight: #F2D7EE;
-        --bg-surface-subtle: #F5EEF5;
-        --bg-glass: rgba(255, 255, 255, 0.82);
-        --glass-blur: 14px;
-        --border-subtle: #D3BCC0;
-        --border-strong: #A5668B;
-        --text-primary: #0E103D;
-        --text-secondary: #433E5E;
+        --bg-surface-highlight: #F6EFF7;
+        --bg-surface-subtle: #F1F5F9;
+        --bg-glass: rgba(255, 255, 255, 0.94);
+        --glass-blur: 10px;
+        --border-subtle: #E2E8F0;
+        --border-strong: #CBD5E1;
+        --text-primary: #0F172A;
+        --text-secondary: #475569;
         --text-accent: #69306D;
         --accent-primary: #69306D;
         --accent-primary-border: #69306D;
         --accent-primary-fg: #FFFFFF;
-        --accent-primary-hover: #A5668B;
-        --accent-primary-hover-border: #A5668B;
+        --accent-primary-hover: #58265C;
+        --accent-primary-hover-border: #58265C;
         --accent-primary-hover-fg: #FFFFFF;
-        --accent-primary-active: #552459;
-        --accent-secondary: #A5668B;
-        --ghost-hover-bg: rgba(165, 102, 139, 0.14);
-        --nav-active-bg: rgba(242, 215, 238, 0.65);
+        --accent-primary-active: #471D4B;
+        --accent-secondary: #8B5A8E;
+        --ghost-hover-bg: #F1F5F9;
+        --nav-active-bg: #F6EFF7;
         --focus-outline: #69306D;
-        --focus-shadow: 0 0 0 4px rgba(105, 48, 109, 0.18);
+        --focus-shadow: 0 0 0 3px rgba(105, 48, 109, 0.16);
         --input-bg: #FFFFFF;
-        --input-placeholder: #433E5E;
-        --shadow-card: 0 4px 20px rgba(14, 16, 61, 0.06), 0 1px 3px rgba(14, 16, 61, 0.04);
-        --shadow-popover: 0 14px 36px rgba(14, 16, 61, 0.14);
-        --status-success-bg: #EDF5F0;
-        --status-success-border: #5A8A72;
-        --status-success-fg: #1F4736;
-        --status-error-bg: #F8EAEF;
-        --status-error-border: #9E4A66;
-        --status-error-fg: #5E1D34;
+        --input-placeholder: #64748B;
+        --shadow-card: none;
+        --shadow-popover: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+        --status-success-bg: #F0FDF4;
+        --status-success-border: #BBF7D0;
+        --status-success-fg: #15803D;
+        --status-error-bg: #FEF2F2;
+        --status-error-border: #FECACA;
+        --status-error-fg: #B91C1C;
         --surface-canvas: var(--bg-canvas);
         --surface-elevated: var(--bg-surface);
         --surface-subtle: var(--bg-surface-subtle);
@@ -351,48 +351,48 @@ export class StoryPlayer {
         --ghost: #16184D;
       }
       [data-theme="dark"] {
-        --bg-canvas: #0E103D;
-        --bg-surface: #16184D;
-        --bg-surface-highlight: #211D59;
-        --bg-surface-subtle: #1C1F58;
-        --bg-glass: rgba(14, 16, 61, 0.78);
-        --glass-blur: 16px;
-        --border-subtle: rgba(211, 188, 192, 0.18);
-        --border-strong: rgba(165, 102, 139, 0.62);
-        --text-primary: #F2D7EE;
-        --text-secondary: #D3BCC0;
-        --text-accent: #F2D7EE;
-        --accent-primary: #69306D;
-        --accent-primary-border: #A5668B;
-        --accent-primary-fg: #F2D7EE;
-        --accent-primary-hover: #A5668B;
-        --accent-primary-hover-border: #F2D7EE;
+        --bg-canvas: #0B0F17;
+        --bg-surface: #161B26;
+        --bg-surface-highlight: #241E30;
+        --bg-surface-subtle: #1E2534;
+        --bg-glass: rgba(22, 27, 38, 0.94);
+        --glass-blur: 10px;
+        --border-subtle: rgba(255, 255, 255, 0.09);
+        --border-strong: rgba(255, 255, 255, 0.16);
+        --text-primary: #F1F5F9;
+        --text-secondary: #94A3B8;
+        --text-accent: #D8A8DC;
+        --accent-primary: #7C3A82;
+        --accent-primary-border: #914A98;
+        --accent-primary-fg: #FFFFFF;
+        --accent-primary-hover: #914A98;
+        --accent-primary-hover-border: #A662AD;
         --accent-primary-hover-fg: #FFFFFF;
-        --accent-primary-active: #552459;
-        --accent-secondary: #A5668B;
-        --ghost-hover-bg: rgba(165, 102, 139, 0.14);
-        --nav-active-bg: rgba(165, 102, 139, 0.22);
-        --focus-outline: #F2D7EE;
-        --focus-shadow: 0 0 0 4px rgba(242, 215, 238, 0.22);
-        --input-bg: #111343;
-        --input-placeholder: #D3BCC0;
-        --shadow-card: 0 8px 28px rgba(4, 5, 24, 0.44), 0 1px 2px rgba(4, 5, 24, 0.32);
-        --shadow-popover: 0 18px 44px rgba(3, 4, 20, 0.62);
-        --status-success-bg: rgba(74, 132, 104, 0.2);
-        --status-success-border: rgba(134, 196, 166, 0.46);
-        --status-success-fg: #D6EFE2;
-        --status-error-bg: rgba(168, 78, 110, 0.24);
-        --status-error-border: rgba(219, 132, 162, 0.52);
-        --status-error-fg: #F7D7E2;
+        --accent-primary-active: #69306D;
+        --accent-secondary: #C493C8;
+        --ghost-hover-bg: rgba(255, 255, 255, 0.06);
+        --nav-active-bg: rgba(124, 58, 130, 0.2);
+        --focus-outline: #D8A8DC;
+        --focus-shadow: 0 0 0 3px rgba(216, 168, 220, 0.24);
+        --input-bg: #111622;
+        --input-placeholder: #94A3B8;
+        --shadow-card: none;
+        --shadow-popover: 0 12px 28px -4px rgba(0, 0, 0, 0.5), 0 4px 10px -2px rgba(0, 0, 0, 0.35);
+        --status-success-bg: rgba(22, 163, 74, 0.14);
+        --status-success-border: rgba(74, 222, 128, 0.3);
+        --status-success-fg: #86EFAC;
+        --status-error-bg: rgba(220, 38, 38, 0.15);
+        --status-error-border: rgba(248, 113, 113, 0.34);
+        --status-error-fg: #FCA5A5;
       }
       * { box-sizing: border-box; margin: 0; padding: 0; }
-      html, body { background: var(--bg-canvas); color: var(--text-primary); overflow: hidden; width: 100vw; height: 100vh; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+      html, body { background: var(--bg-canvas); color: var(--text-primary); overflow: hidden; width: 100vw; height: 100vh; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
       #app { width: 100vw; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-canvas); color: var(--text-primary); }
       button, input { font: inherit; color: inherit; background: none; border: 0; }
       button { cursor: pointer; }
       button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible, [role="button"]:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; box-shadow: var(--focus-shadow); }
       .mono, .lab { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
-      .lab { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; line-height: 1.45; }
+      .lab { font-size: 12px; letter-spacing: 0.04em; font-weight: 600; line-height: 1.4; }
     `;
     document.head.appendChild(style);
   }
@@ -400,8 +400,8 @@ export class StoryPlayer {
   private renderThemeToggleContent(theme: ThemeMode): string {
     const isDark = theme === 'dark';
     const iconSvg = isDark
-      ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg>`
-      : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>`;
+      ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg>`
+      : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>`;
     return `<span class="fs-theme-toggle-icon" aria-hidden="true">${iconSvg}</span><span class="fs-theme-toggle-label">${isDark ? 'Light' : 'Dark'}</span>`;
   }
 
@@ -437,28 +437,10 @@ export class StoryPlayer {
       )
       .join('');
 
-    const brandRamp = ['#F2D7EE', '#D3BCC0', '#A5668B', '#69306D', '#0E103D'];
-    const startBgTilesHtml = Array.from({ length: 18 }, (_, idx) => {
-      const col = idx % 6;
-      const row = Math.floor(idx / 6);
-      const x = 110 + col * 320 + (row % 2 === 1 ? 56 : 0);
-      const y = 140 + row * 340 + ((col % 3) - 1) * 24;
-      const size = 24 + (idx % 3) * 10;
-      const color = idx % 2 === 0 ? '#D3BCC0' : '#A5668B';
-      const baseOp = (0.12 + (idx % 3) * 0.04).toFixed(2);
-      return `<div class="start-bg-tile" data-base-op="${baseOp}" style="position:absolute;left:${x}px;top:${y}px;width:${size}px;height:${size}px;border-radius:6px;background:${color};opacity:${baseOp};pointer-events:none;"></div>`;
-    }).join('');
-
-    const previewCellsHtml = Array.from({ length: 60 }, (_, idx) => {
-      const level = (idx * 7 + (idx % 5) * 3) % 5;
-      const fill = brandRamp[level]!;
-      return `<span style="display:block;width:14px;height:14px;border-radius:3px;background:${fill};border:1px solid rgba(14,16,61,0.12);"></span>`;
-    }).join('');
-
     const isB2BOrInteractive = byoAwaiting || Boolean(this.data.plan.business_meta);
     const heroTitleText = isB2BOrInteractive
-      ? 'Finance Story.'
-      : `Your ${this.escapeHtml(yearStr)}.`;
+      ? 'Finance Story'
+      : `Your ${this.escapeHtml(yearStr)}`;
     const openBtnText = isB2BOrInteractive
       ? 'Open Finance Story'
       : `Open your ${this.escapeHtml(yearStr)}`;
@@ -468,7 +450,7 @@ export class StoryPlayer {
         <div class="fs-topbar">
           <div class="fs-brand">
             <span class="fs-brand-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="3" width="7" height="7" rx="1.5" />
                 <rect x="14" y="3" width="7" height="7" rx="1.5" />
                 <rect x="3" y="14" width="7" height="7" rx="1.5" />
@@ -484,20 +466,20 @@ export class StoryPlayer {
 
           <nav class="fs-nav-tabs" aria-label="Workspace navigation">
             <button type="button" class="fs-nav-tab is-active" id="nav-tab-data" data-testid="nav-tab-data" aria-current="page">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                 <polyline points="14 2 14 8 20 8" />
               </svg>
               <span>Data</span>
             </button>
             <button type="button" class="fs-nav-tab" id="nav-tab-story" data-testid="nav-tab-story">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="5 3 19 12 5 21 5 3" />
               </svg>
               <span>Story</span>
             </button>
             <button type="button" class="fs-nav-tab" id="nav-explore-btn" data-testid="nav-explore-btn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="3" width="18" height="18" rx="2" />
                 <line x1="9" y1="3" x2="9" y2="21" />
                 <line x1="15" y1="3" x2="15" y2="21" />
@@ -507,14 +489,14 @@ export class StoryPlayer {
               <span>Explore</span>
             </button>
             <button type="button" class="fs-nav-tab" id="nav-ask-btn" data-testid="nav-ask-btn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="8" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
               <span>Ask</span>
             </button>
             <button type="button" class="fs-nav-tab" id="nav-receipts-btn" data-testid="nav-receipts-btn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="8" y1="6" x2="21" y2="6" />
                 <line x1="8" y1="12" x2="21" y2="12" />
                 <line x1="8" y1="18" x2="21" y2="18" />
@@ -539,7 +521,7 @@ export class StoryPlayer {
             <details class="fs-more-menu">
               <summary class="fs-more-summary" aria-label="Playback and accessibility controls">
                 <span>Controls</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="6 9 12 15 18 9" />
                 </svg>
               </summary>
@@ -553,13 +535,13 @@ export class StoryPlayer {
                   <button type="button" class="fs-btn fs-btn-secondary" id="nav-share-btn" data-testid="nav-share-btn">Share PNG</button>
                 </div>
                 <nav id="chnav" aria-label="Chapters">${chButtonsHtml}</nav>
-                <label class="tog" style="padding-top:8px;border-top:1px solid var(--border-subtle, #D3BCC0);">
+                <label class="tog" style="padding-top:8px;border-top:1px solid var(--border-subtle);">
                   <input type="checkbox" id="rmtog" data-testid="reduced-motion-toggle" ${this.timeline.isReducedMotion() ? 'checked' : ''} />
                   <span>Reduced motion</span>
                 </label>
               </div>
             </details>
-            <button type="button" class="btn primary" id="nav-data-btn" data-testid="nav-data-btn" title="Return to landing page to upload a new dataset">Upload Data</button>
+            <button type="button" class="btn primary" id="nav-data-btn" data-testid="nav-data-btn" title="Upload a new financial ledger">Upload data</button>
           </div>
         </div>
       </header>
@@ -598,56 +580,43 @@ export class StoryPlayer {
               </div>
             </div>
 
-            <!-- Semantic Light & Dark Landing / Data Workspace Screen -->
+            <!-- Calm Neutral Landing / Data Workspace Screen -->
             <div id="start-screen" data-testid="start-screen" class="fs-start-screen">
-              <div id="start-bg-grid" data-testid="start-bg-grid" style="position:absolute;inset:0;pointer-events:none;z-index:0;">${startBgTilesHtml}</div>
+              <div id="start-bg-grid" data-testid="start-bg-grid" style="position:absolute;inset:0;pointer-events:none;z-index:0;"></div>
 
               <div class="fs-start-topbar">
-                <span class="lab" id="start-top-left-label" style="color:var(--text-primary);font-size:13px;">${isB2BOrInteractive ? 'FINANCE STORY · INTERACTIVE SUMMARY' : `${this.escapeHtml(this.data.plan.person_name)} · FINANCIAL ARCHIVE`}</span>
-                <span class="lab" id="start-top-right-label" style="color:var(--text-secondary);font-size:13px;">${byoAwaiting ? 'LEDGER ANALYSIS' : `${this.escapeHtml(txnsFact?.formatted ?? '1,000')} TRANSACTIONS · ${this.escapeHtml(yearStr)}`}</span>
+                <span id="start-top-left-label" style="color:var(--text-primary);font-size:14px;font-weight:600;">${isB2BOrInteractive ? 'Finance Story' : `${this.escapeHtml(this.data.plan.person_name)} · Financial archive`}</span>
+                <span id="start-top-right-label" style="color:var(--text-secondary);font-size:13.5px;font-weight:500;">${byoAwaiting ? 'Ledger analysis' : `${this.escapeHtml(txnsFact?.formatted ?? '1,000')} transactions · ${this.escapeHtml(yearStr)}`}</span>
               </div>
 
-              <div style="position:relative;z-index:2;display:grid;grid-template-columns:1.18fr 0.82fr;gap:40px;align-items:start;margin:auto 0;">
-                <!-- Left Column: Editorial Hero + Primary File Upload Focal Point -->
-                <div style="display:flex;flex-direction:column;gap:28px;">
-                  <section id="start-hero-block" data-ax="b" style="display:flex;flex-direction:column;gap:14px;transform-origin:50% 100%;">
-                    <span class="lab" id="start-hero-kicker" style="font-size:12.5px;color:var(--text-accent);">${isB2BOrInteractive ? 'EXECUTIVE INTELLIGENCE' : 'AN APP BUILT JUST FOR YOU'}</span>
-                    <h1 id="start-hero-title" style="font-size:84px;font-weight:700;letter-spacing:-0.04em;line-height:1.02;color:var(--text-primary);">${heroTitleText}</h1>
-                    <p id="start-hero-copy" style="font-size:20px;line-height:1.55;color:var(--text-secondary);max-width:58ch;">${
+              <div style="position:relative;z-index:2;display:grid;grid-template-columns:1.18fr 0.82fr;gap:36px;align-items:start;margin:auto 0;">
+                <!-- Left Column: Clear Header + Primary File Upload Focal Point -->
+                <div style="display:flex;flex-direction:column;gap:24px;">
+                  <section id="start-hero-block" data-ax="b" style="display:flex;flex-direction:column;gap:12px;">
+                    <span id="start-hero-kicker" style="font-size:14px;font-weight:600;color:var(--text-accent);">${isB2BOrInteractive ? 'Interactive financial summary' : 'Personal financial archive'}</span>
+                    <h1 id="start-hero-title" style="font-size:68px;font-weight:700;letter-spacing:-0.035em;line-height:1.06;color:var(--text-primary);">${heroTitleText}</h1>
+                    <p id="start-hero-copy" style="font-size:19px;line-height:1.55;color:var(--text-secondary);max-width:56ch;">${
                       byoAwaiting
-                        ? 'Turn financial ledgers, Excel workbooks, or Google Drive folders into an interactive financial summary.'
+                        ? 'Upload a CSV ledger, Excel workbook, or Google Drive link to explore cash flow trends and traceable transactions.'
                         : this.escapeHtml(this.resolveCopy(this.data.plan.one_line))
                     }</p>
                   </section>
 
-                  <section class="fs-start-card" style="padding:28px 30px;display:flex;flex-direction:column;gap:20px;">
+                  <section class="fs-start-card" style="padding:28px;display:flex;flex-direction:column;gap:20px;">
                     <div id="byo-file-upload-host" data-testid="byo-file-upload-host"></div>
-
-                    <div style="padding-top:16px;border-top:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:16px;">
-                      <div style="display:grid;grid-template-columns:repeat(20, 14px);gap:4px;" aria-hidden="true">${previewCellsHtml}</div>
-                      <div style="display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:11.5px;color:var(--text-secondary);white-space:nowrap;">
-                        <span>Quiet</span>
-                        <span style="width:12px;height:12px;border-radius:3px;background:#F2D7EE;border:1px solid var(--border-subtle);display:inline-block;"></span>
-                        <span style="width:12px;height:12px;border-radius:3px;background:#D3BCC0;display:inline-block;"></span>
-                        <span style="width:12px;height:12px;border-radius:3px;background:#A5668B;display:inline-block;"></span>
-                        <span style="width:12px;height:12px;border-radius:3px;background:#69306D;display:inline-block;"></span>
-                        <span style="width:12px;height:12px;border-radius:3px;background:#0E103D;border:1px solid var(--border-subtle);display:inline-block;"></span>
-                        <span>Peak</span>
-                      </div>
-                    </div>
                   </section>
                 </div>
 
                 <!-- Right Column: Cloud Import, Options & Primary Launch Action -->
-                <aside id="start-cta-card" data-ax="b" class="fs-start-card" style="padding:32px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:610px;box-sizing:border-box;transform-origin:50% 100%;">
+                <aside id="start-cta-card" data-ax="b" class="fs-start-card" style="padding:28px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:540px;box-sizing:border-box;">
                   <div style="display:flex;flex-direction:column;gap:20px;">
                     <div style="padding-bottom:14px;border-bottom:1px solid var(--border-subtle);">
-                      <div class="lab" id="start-cta-kicker" style="font-size:12.5px;color:var(--text-accent);">${byoAwaiting ? 'CONNECT DATA SOURCE' : 'READY TO PLAY · 120 BPM'}</div>
+                      <div id="start-cta-kicker" style="font-size:14px;font-weight:600;color:var(--text-primary);">${byoAwaiting ? 'Import from cloud or configure' : 'Ready to play'}</div>
                     </div>
 
                     <div id="start-stat-box" class="fs-start-highlight" style="display:${byoAwaiting ? 'none' : 'block'};padding:18px 20px;">
-                      <div class="lab" id="start-stat-label" style="font-size:11.5px;color:var(--text-secondary);">TOTAL OPERATING OUTFLOW</div>
-                      <div class="num" style="font-size:56px;margin-top:6px;color:var(--text-primary);"><sup id="start-stat-sup" style="color:var(--text-accent);">US</sup><span id="start-spend-val">${this.escapeHtml(spendFact?.formatted ?? '')}</span></div>
+                      <div id="start-stat-label" style="font-size:13px;font-weight:500;color:var(--text-secondary);">Total operating outflow</div>
+                      <div class="num" style="font-size:52px;margin-top:6px;color:var(--text-primary);"><sup id="start-stat-sup" style="color:var(--text-accent);">US</sup><span id="start-spend-val">${this.escapeHtml(spendFact?.formatted ?? '')}</span></div>
                     </div>
 
                     <!-- Data Input Section -->
@@ -668,7 +637,7 @@ export class StoryPlayer {
                             id="byo-drive-fetch-btn"
                             data-testid="byo-drive-fetch-btn"
                             class="fs-btn fs-btn-secondary"
-                            style="min-height:46px;padding:0 18px;"
+                            style="min-height:44px;padding:0 18px;"
                           >
                             Import
                           </button>
@@ -676,16 +645,16 @@ export class StoryPlayer {
                       </div>
 
                       <details open class="fs-start-highlight" style="padding:12px 16px;">
-                        <summary style="font-size:13px;font-weight:700;color:var(--text-accent);cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;">
+                        <summary style="font-size:13.5px;font-weight:600;color:var(--text-primary);cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;">
                           <span>Analysis options</span>
-                          <span style="font-family:var(--font-mono);font-size:11px;font-weight:600;color:var(--text-secondary);">OPTIONAL</span>
+                          <span style="font-size:12px;font-weight:500;color:var(--text-secondary);">Optional</span>
                         </summary>
                         <label for="byo-deep-agent-toggle" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);cursor:pointer;user-select:none;min-height:40px;">
-                          <span style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--text-primary);">
-                            <input type="checkbox" id="byo-deep-agent-toggle" data-testid="byo-deep-agent-toggle" style="accent-color:var(--accent-primary);width:18px;height:18px;cursor:pointer;" />
-                            Advanced: Deep Agent Audit
+                          <span style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;color:var(--text-primary);">
+                            <input type="checkbox" id="byo-deep-agent-toggle" data-testid="byo-deep-agent-toggle" style="accent-color:var(--accent-primary);width:17px;height:17px;cursor:pointer;" />
+                            Deep Agent Audit
                           </span>
-                          <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);">UP TO 10 MIN</span>
+                          <span style="font-size:12px;color:var(--text-secondary);">Up to 10 min</span>
                         </label>
                       </details>
 
@@ -696,15 +665,15 @@ export class StoryPlayer {
                         style="display:none;padding:16px 18px;border-color:var(--border-strong);font-family:var(--font-mono);font-size:12.5px;"
                       >
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                          <span id="byo-progress-label" style="color:var(--text-primary);font-weight:700;">Processing dataset...</span>
+                          <span id="byo-progress-label" style="color:var(--text-primary);font-weight:600;">Processing dataset…</span>
                           <span id="byo-progress-pct" style="color:var(--text-accent);font-weight:600;">0%</span>
                         </div>
-                        <div style="width:100%;height:8px;background:var(--border-subtle);border-radius:4px;margin-top:10px;overflow:hidden;">
+                        <div style="width:100%;height:6px;background:var(--border-subtle);border-radius:4px;margin-top:10px;overflow:hidden;">
                           <div id="byo-progress-fill" style="width:0%;height:100%;background:var(--accent-primary);transition:width 0.22s ease-out;"></div>
                         </div>
                         <div id="byo-deep-agent-notice" data-testid="byo-deep-agent-notice" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);flex-direction:column;gap:10px;">
-                          <div style="font-size:12px;color:var(--text-secondary);line-height:1.45;">Deep Agent Audit running in Python sandbox (can take up to 10 minutes)...</div>
-                          <button type="button" id="byo-skip-agent-btn" data-testid="byo-skip-agent-btn" class="fs-btn fs-btn-secondary" style="align-self:flex-start;font-size:12.5px;">Skip wait &amp; open fast summary →</button>
+                          <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.45;">Deep Agent Audit running in sandbox (up to 10 minutes).</div>
+                          <button type="button" id="byo-skip-agent-btn" data-testid="byo-skip-agent-btn" class="fs-btn fs-btn-secondary" style="align-self:flex-start;font-size:13px;">Skip wait &amp; open fast summary →</button>
                         </div>
                       </div>
 
@@ -732,14 +701,14 @@ export class StoryPlayer {
                     </div>
                   </div>
 
-                  <button type="button" id="start-open-btn" data-testid="start-open-btn" class="fs-btn fs-btn-primary mag" style="width:100%;min-height:54px;padding:16px 24px;font-size:17px;font-weight:700;border-radius:12px;text-align:center;">
+                  <button type="button" id="start-open-btn" data-testid="start-open-btn" class="fs-btn fs-btn-primary mag" style="width:100%;min-height:50px;padding:14px 22px;font-size:16px;font-weight:600;border-radius:10px;text-align:center;">
                     ${openBtnText} <span class="start-cta-arrow" style="display:inline-block">→</span>
                   </button>
                 </aside>
               </div>
 
               <div class="fs-start-footer">
-                <span>CSV (.csv) · Excel (.xlsx, .xls) · Google Drive &amp; Sheets</span>
+                <span>Supported formats: CSV (.csv), Excel (.xlsx, .xls), Google Drive &amp; Sheets</span>
                 <span>Shortcuts: ← → chapters · Space play/pause · E explore · A ask</span>
               </div>
             </div>
@@ -808,16 +777,16 @@ export class StoryPlayer {
       .join('');
 
     this.askLayerEl.innerHTML = `
-      <div class="blk ia" data-ax="l" style="position:absolute;left:64px;top:84px;width:1792px;height:172px;background:var(--bg-glass);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));color:var(--text-primary);border:1px solid var(--border-strong);border-radius:16px;transform-origin:0 50%;pointer-events:auto;">
-        <div class="lab tx" style="position:absolute;left:28px;top:16px;right:28px;display:flex;justify-content:space-between;align-items:center;color:var(--text-accent);">
-          <label for="askin" style="cursor:pointer;">ASK A QUESTION ABOUT YOUR FINANCIAL LEDGER</label>
+      <div class="blk ia" data-ax="l" style="position:absolute;left:64px;top:84px;width:1792px;height:172px;background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-subtle);border-radius:16px;transform-origin:0 50%;pointer-events:auto;box-shadow:var(--shadow-popover);">
+        <div class="tx" style="position:absolute;left:28px;top:16px;right:28px;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600;color:var(--text-primary);">
+          <label for="askin" style="cursor:pointer;">Ask about your financial ledger</label>
           <button type="button" id="ask-close-btn" data-testid="ask-close-btn" class="fs-btn fs-btn-secondary" style="font-size:13px;min-height:36px;padding:6px 14px;cursor:pointer;">← Back to story</button>
         </div>
-        <input class="tx ia" id="askin" data-testid="ask-input" autocomplete="off" spellcheck="false" placeholder="What was our total revenue last month?" style="position:absolute;left:28px;top:64px;width:1500px;height:84px;padding:0 20px;background:var(--input-bg);border:1px solid var(--border-strong);border-radius:12px;font-size:40px;font-weight:500;letter-spacing:-0.02em;color:var(--text-primary);caret-color:var(--accent-secondary);" />
-        <button type="button" class="tx ia fs-btn fs-btn-primary mag" id="askgo" data-testid="ask-submit-btn" style="position:absolute;right:28px;top:64px;width:214px;height:84px;border-radius:12px;font-family:var(--font-display);font-size:17px;font-weight:700;cursor:pointer;">Ask ↵</button>
+        <input type="search" class="tx ia" id="askin" data-testid="ask-input" autocomplete="off" spellcheck="false" placeholder="What was our total revenue last month?" style="position:absolute;left:28px;top:64px;width:1500px;height:84px;padding:0 20px;background:var(--input-bg);border:1px solid var(--border-strong);border-radius:10px;font-size:36px;font-weight:500;letter-spacing:-0.02em;color:var(--text-primary);caret-color:var(--accent-primary);" />
+        <button type="button" class="tx ia fs-btn fs-btn-primary mag" id="askgo" data-testid="ask-submit-btn" style="position:absolute;right:28px;top:64px;width:214px;height:84px;border-radius:10px;font-family:var(--font-display);font-size:17px;font-weight:600;cursor:pointer;">Ask ↵</button>
       </div>
       <div class="tx ia" id="asks" style="position:absolute;left:64px;top:276px;display:flex;gap:10px;flex-wrap:wrap;width:1792px;pointer-events:auto;">${chipsHtml}</div>
-      <div class="lab tx" style="position:absolute;left:64px;top:362px;color:#D3BCC0;">ANSWER</div>
+      <div class="lab tx" style="position:absolute;left:64px;top:362px;color:#D3BCC0;">Answer</div>
       <div class="later" id="askans" data-testid="ask-answer-value" style="position:absolute;left:52px;top:388px;color:#F2D7EE;">
         <div class="num" style="font-size:240px" id="asknum"></div>
       </div>
@@ -825,7 +794,7 @@ export class StoryPlayer {
         <div style="font-size:32px;letter-spacing:-0.015em;line-height:1.25" id="askintt"></div>
         <div class="lab" style="position:static;font-size:12px;margin-top:10px;color:#D3BCC0;" id="askmeta"></div>
       </div>
-      <div class="blk later ia" data-ax="b" id="askrc" data-testid="ask-receipts-block" style="position:absolute;left:1424px;top:362px;width:432px;height:616px;background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:16px;transform-origin:50% 100%;pointer-events:auto;">
+      <div class="blk later ia" data-ax="b" id="askrc" data-testid="ask-receipts-block" style="position:absolute;left:1424px;top:362px;width:432px;height:616px;background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-subtle);border-radius:16px;transform-origin:50% 100%;pointer-events:auto;box-shadow:var(--shadow-popover);">
         <div class="tx" id="askrct" style="position:absolute;left:24px;top:22px;right:24px"></div>
       </div>
       ${this.grid.renderAnnotationsHtml(GRID_PRESETS.ask, { legend: false, dows: true })}
@@ -1196,30 +1165,30 @@ export class StoryPlayer {
     const openBtnEl = this.rootEl.querySelector<HTMLButtonElement>('#start-open-btn');
 
     if (topLeftEl) {
-      topLeftEl.textContent = `${bundle.plan.person_name.toUpperCase()} · ${bizMeta?.archetype_label?.toUpperCase() ?? 'FINANCE STORY'}`;
+      topLeftEl.textContent = `${bundle.plan.person_name} · ${bizMeta?.archetype_label ?? 'Finance Story'}`;
     }
     if (topRightEl) {
-      topRightEl.textContent = `${txnsFact?.formatted ?? String(bundle.transactions.length)} RECORDS · ${bizMeta?.fiscal_period_label ?? yearStr}`;
+      topRightEl.textContent = `${txnsFact?.formatted ?? String(bundle.transactions.length)} records · ${bizMeta?.fiscal_period_label ?? yearStr}`;
     }
     if (heroKickerEl) {
       heroKickerEl.textContent = bizMeta
-        ? `${bizMeta.entity_name.toUpperCase()} · ${bizMeta.fiscal_period_label}`
-        : 'EXECUTIVE INTELLIGENCE';
+        ? `${bizMeta.entity_name} · ${bizMeta.fiscal_period_label}`
+        : 'Interactive financial summary';
     }
     if (heroTitleEl) {
-      heroTitleEl.textContent = 'Finance Story.';
+      heroTitleEl.textContent = 'Finance Story';
     }
     if (heroCopyEl) {
       heroCopyEl.textContent = this.resolveCopy(bundle.plan.one_line);
     }
     if (ctaKickerEl) {
-      ctaKickerEl.textContent = 'LEDGER ANALYSIS · READY TO PLAY';
+      ctaKickerEl.textContent = 'Ledger ready to play';
     }
     if (statBoxEl) {
       statBoxEl.style.display = 'block';
     }
     if (statLabelEl && bizMeta?.outflow_label) {
-      statLabelEl.textContent = bizMeta.outflow_label.toUpperCase();
+      statLabelEl.textContent = bizMeta.outflow_label;
     }
     const currencySym = bizMeta?.currency_symbol ?? 'US$';
     if (statSupEl) {
@@ -1283,10 +1252,10 @@ export class StoryPlayer {
     const topLeftEl = this.rootEl.querySelector<HTMLElement>('#start-top-left-label');
     const topRightEl = this.rootEl.querySelector<HTMLElement>('#start-top-right-label');
     if (topLeftEl) {
-      topLeftEl.textContent = 'FINANCE STORY · INTERACTIVE SUMMARY';
+      topLeftEl.textContent = 'Finance Story';
     }
     if (topRightEl) {
-      topRightEl.textContent = 'LEDGER ANALYSIS';
+      topRightEl.textContent = 'Ledger analysis';
     }
     this.updateByoProgress(null);
     this.setByoStatusMessage('Upload a file or paste a Google Drive link to load a new dataset.');
@@ -1589,71 +1558,21 @@ export class StoryPlayer {
   private playStartScreenIntro(): void {
     if (this.timeline.isReducedMotion()) return;
     const heroBlock = this.startScreenEl.querySelector<HTMLElement>('#start-hero-block');
-    const heroTitle = this.startScreenEl.querySelector<HTMLElement>('#start-hero-title');
-    const heroCopy = this.startScreenEl.querySelector<HTMLElement>('#start-hero-copy');
     const ctaCard = this.startScreenEl.querySelector<HTMLElement>('#start-cta-card');
-    const ctaArrow = this.startScreenEl.querySelector<HTMLElement>('.start-cta-arrow');
-    const bgTiles = Array.from(
-      this.startScreenEl.querySelectorAll<HTMLElement>('#start-bg-grid .start-bg-tile')
-    );
-
-    if (bgTiles.length > 0) {
-      gsap.fromTo(
-        bgTiles,
-        { scale: 0 },
-        {
-          scale: 1,
-          duration: 0.45,
-          ease: 'back.out(1.4)',
-          stagger: 0.02,
-        }
-      );
-      gsap.to(bgTiles, {
-        y: -10,
-        scale: 1.08,
-        duration: MOTION_TOKENS.beat,
-        ease: 'sine.inOut',
-        yoyo: true,
-        repeat: -1,
-        stagger: {
-          each: 0.04,
-          from: 'random',
-        },
-      });
-    }
 
     if (heroBlock) {
-      gsap.fromTo(heroBlock, { scaleY: 0 }, { scaleY: 1, duration: 0.52, ease: 'back.out(1.25)' });
-    }
-    if (heroTitle) {
       gsap.fromTo(
-        heroTitle,
-        { y: 28, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.48, delay: 0.14, ease: 'power3.out' }
-      );
-    }
-    if (heroCopy) {
-      gsap.fromTo(
-        heroCopy,
-        { y: 18, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.42, delay: 0.24, ease: 'power3.out' }
+        heroBlock,
+        { y: 12, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.26, ease: 'power2.out' }
       );
     }
     if (ctaCard) {
       gsap.fromTo(
         ctaCard,
-        { scaleY: 0 },
-        { scaleY: 1, duration: 0.54, delay: 0.1, ease: 'back.out(1.25)' }
+        { y: 12, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.28, delay: 0.06, ease: 'power2.out' }
       );
-    }
-    if (ctaArrow) {
-      gsap.to(ctaArrow, {
-        x: 7,
-        duration: MOTION_TOKENS.beat,
-        ease: 'sine.inOut',
-        yoyo: true,
-        repeat: -1,
-      });
     }
   }
 

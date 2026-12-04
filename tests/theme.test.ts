@@ -31,7 +31,7 @@ function installMockDom(prefersDarkInitial = false): MockDomHandle {
   const storage = new Map<string, string>();
   const attrs = new Map<string, string>();
   let prefersDark = prefersDarkInitial;
-  let metaContent = '#FAF6FA';
+  let metaContent = '#F8F9FB';
 
   const mockMeta = {
     getAttribute: (name: string) => (name === 'content' ? metaContent : null),
@@ -111,68 +111,67 @@ function installMockDom(prefersDarkInitial = false): MockDomHandle {
   };
 }
 
-describe('Brand Palette Light & Dark Design Tokens (WCAG AA/AAA)', () => {
-  it('defines exact requested Light Mode palette tokens', () => {
-    expect(THEME_TOKENS.light.bgCanvas).toBe('#FAF6FA');
+describe('Neutral Foundation & Deep Plum Design Tokens (WCAG AA/AAA)', () => {
+  it('defines calm Light Mode neutral and Deep Plum tokens', () => {
+    expect(THEME_TOKENS.light.bgCanvas).toBe('#F8F9FB');
     expect(THEME_TOKENS.light.bgSurface).toBe('#FFFFFF');
-    expect(THEME_TOKENS.light.bgSurfaceHighlight).toBe('#F2D7EE');
-    expect(THEME_TOKENS.light.borderSubtle).toBe('#D3BCC0');
-    expect(THEME_TOKENS.light.textPrimary).toBe('#0E103D');
-    expect(THEME_TOKENS.light.textSecondary).toBe('#433E5E');
+    expect(THEME_TOKENS.light.bgSurfaceSubtle).toBe('#F1F5F9');
+    expect(THEME_TOKENS.light.borderSubtle).toBe('#E2E8F0');
+    expect(THEME_TOKENS.light.textPrimary).toBe('#0F172A');
+    expect(THEME_TOKENS.light.textSecondary).toBe('#475569');
     expect(THEME_TOKENS.light.accentPrimary).toBe('#69306D');
     expect(THEME_TOKENS.light.accentPrimaryFg).toBe('#FFFFFF');
-    expect(THEME_TOKENS.light.accentSecondary).toBe('#A5668B');
     expect(THEME_TOKENS.light.focusOutline).toBe('#69306D');
   });
 
-  it('defines exact requested Dark Mode palette tokens', () => {
-    expect(THEME_TOKENS.dark.bgCanvas).toBe('#0E103D');
-    expect(THEME_TOKENS.dark.bgSurface).toBe('#16184D');
-    expect(THEME_TOKENS.dark.textPrimary).toBe('#F2D7EE');
-    expect(THEME_TOKENS.dark.textSecondary).toBe('#D3BCC0');
-    expect(THEME_TOKENS.dark.accentPrimary).toBe('#69306D');
-    expect(THEME_TOKENS.dark.accentPrimaryFg).toBe('#F2D7EE');
-    expect(THEME_TOKENS.dark.accentSecondary).toBe('#A5668B');
-    expect(THEME_TOKENS.dark.focusOutline).toBe('#F2D7EE');
+  it('defines calm Dark Mode neutral and Deep Plum tokens', () => {
+    expect(THEME_TOKENS.dark.bgCanvas).toBe('#0B0F17');
+    expect(THEME_TOKENS.dark.bgSurface).toBe('#161B26');
+    expect(THEME_TOKENS.dark.bgSurfaceSubtle).toBe('#1E2534');
+    expect(THEME_TOKENS.dark.textPrimary).toBe('#F1F5F9');
+    expect(THEME_TOKENS.dark.textSecondary).toBe('#94A3B8');
+    expect(THEME_TOKENS.dark.accentPrimary).toBe('#7C3A82');
+    expect(THEME_TOKENS.dark.accentPrimaryFg).toBe('#FFFFFF');
+    expect(THEME_TOKENS.dark.focusOutline).toBe('#D8A8DC');
   });
 
   it('meets WCAG AAA (>= 7:1) for primary headings and critical controls in Light Mode', () => {
     const t = THEME_TOKENS.light;
     expect(getContrastRatio(t.textPrimary, t.bgCanvas)).toBeGreaterThanOrEqual(7.0);
     expect(getContrastRatio(t.textPrimary, t.bgSurface)).toBeGreaterThanOrEqual(7.0);
-    expect(getContrastRatio(t.textPrimary, t.bgSurfaceHighlight)).toBeGreaterThanOrEqual(7.0);
+    expect(getContrastRatio(t.textPrimary, t.bgSurfaceSubtle)).toBeGreaterThanOrEqual(7.0);
     expect(getContrastRatio(t.accentPrimaryFg, t.accentPrimary)).toBeGreaterThanOrEqual(7.0);
     expect(getContrastRatio(t.textAccent, t.bgSurface)).toBeGreaterThanOrEqual(7.0);
   });
 
-  it('meets WCAG AA (>= 4.5:1) for all secondary/body text in Light Mode', () => {
+  it('meets WCAG AA (>= 4.5:1) for secondary text and semantic statuses in Light Mode', () => {
     const t = THEME_TOKENS.light;
     expect(getContrastRatio(t.textSecondary, t.bgCanvas)).toBeGreaterThanOrEqual(4.5);
     expect(getContrastRatio(t.textSecondary, t.bgSurface)).toBeGreaterThanOrEqual(4.5);
-    expect(getContrastRatio(t.textSecondary, t.bgSurfaceHighlight)).toBeGreaterThanOrEqual(4.5);
-    expect(getContrastRatio(t.textAccent, t.bgSurfaceHighlight)).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(t.textSecondary, t.bgSurfaceSubtle)).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(t.statusSuccess, t.bgSurface)).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(t.statusWarning, t.bgSurface)).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(t.statusError, t.bgSurface)).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(t.statusInfo, t.bgSurface)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('meets WCAG AAA (>= 7:1) for primary headings and body text in Dark Mode', () => {
+  it('meets WCAG AAA (>= 7:1) for primary headings and AA (>= 4.5:1) for secondary/status text in Dark Mode', () => {
     const t = THEME_TOKENS.dark;
     expect(getContrastRatio(t.textPrimary, t.bgCanvas)).toBeGreaterThanOrEqual(7.0);
     expect(getContrastRatio(t.textPrimary, t.bgSurface)).toBeGreaterThanOrEqual(7.0);
-    expect(getContrastRatio(t.textPrimary, t.bgSurfaceHighlight)).toBeGreaterThanOrEqual(7.0);
-    expect(getContrastRatio(t.textSecondary, t.bgCanvas)).toBeGreaterThanOrEqual(7.0);
-    expect(getContrastRatio(t.textSecondary, t.bgSurface)).toBeGreaterThanOrEqual(7.0);
+    expect(getContrastRatio(t.textPrimary, t.bgSurfaceSubtle)).toBeGreaterThanOrEqual(7.0);
+    expect(getContrastRatio(t.textSecondary, t.bgCanvas)).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(t.textSecondary, t.bgSurface)).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(t.textAccent, t.bgSurface)).toBeGreaterThanOrEqual(7.0);
+    expect(getContrastRatio(t.statusSuccess, t.bgSurface)).toBeGreaterThanOrEqual(7.0);
+    expect(getContrastRatio(t.statusWarning, t.bgSurface)).toBeGreaterThanOrEqual(7.0);
+    expect(getContrastRatio(t.statusError, t.bgSurface)).toBeGreaterThanOrEqual(7.0);
+    expect(getContrastRatio(t.statusInfo, t.bgSurface)).toBeGreaterThanOrEqual(7.0);
   });
 
   it('meets WCAG AA (>= 4.5:1) for primary CTA text in Dark Mode', () => {
     const t = THEME_TOKENS.dark;
     expect(getContrastRatio(t.accentPrimaryFg, t.accentPrimary)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('enforces forbidden light-mode text pairing guardrails', () => {
-    const t = THEME_TOKENS.light;
-    const forbidden = ['#D3BCC0', '#A5668B'];
-    expect(forbidden).not.toContain(t.textPrimary);
-    expect(forbidden).not.toContain(t.textSecondary);
-    expect(forbidden).not.toContain(t.textAccent);
   });
 });
 

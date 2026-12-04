@@ -2892,12 +2892,12 @@ export function MonthlyRevenueChart({
             >
               {justExported ? (
                 <svg
-                  width="15"
-                  height="15"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2.4"
+                  strokeWidth="1.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
@@ -2906,12 +2906,12 @@ export function MonthlyRevenueChart({
                 </svg>
               ) : (
                 <svg
-                  width="15"
-                  height="15"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2.2"
+                  strokeWidth="1.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
@@ -2940,12 +2940,12 @@ export function MonthlyRevenueChart({
                   data-testid="prior-year-overlay-toggle"
                 >
                   <svg
-                    width="15"
-                    height="15"
+                    width="16"
+                    height="16"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="2.2"
+                    strokeWidth="1.75"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     aria-hidden="true"
@@ -4174,9 +4174,30 @@ export function MonthlyRevenueChart({
           </>
         ) : (
           <div className="fs-chart-empty" data-testid="monthly-revenue-empty">
-            {hasTransactions
-              ? 'No positive revenue inflows were detected in the uploaded ledger (outflows, transfers, and refunds are excluded from revenue trends).'
-              : 'Upload a CSV or Excel (.xlsx) ledger above to automatically visualize your monthly revenue trends.'}
+            <span className="fs-empty-icon" aria-hidden="true">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+            </span>
+            <span className="fs-empty-title">
+              {hasTransactions ? 'No revenue inflows found' : 'No revenue chart yet'}
+            </span>
+            <span className="fs-empty-copy">
+              {hasTransactions
+                ? 'No positive revenue inflows were detected in this ledger (outflows, transfers, and refunds are excluded).'
+                : 'Upload a CSV or Excel (.xlsx) ledger above to visualize monthly revenue trends and year-over-year performance.'}
+            </span>
           </div>
         )}
       </div>

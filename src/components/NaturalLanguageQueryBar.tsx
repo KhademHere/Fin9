@@ -187,7 +187,7 @@ export function NaturalLanguageQueryBar({
         <Input
           ref={inputRef}
           id={inputId}
-          type="text"
+          type="search"
           value={queryText}
           onChange={(e) => {
             setQueryText(e.target.value);
@@ -201,12 +201,12 @@ export function NaturalLanguageQueryBar({
           data-testid="nl-query-input"
           leadingIcon={
             <svg
-              width="18"
-              height="18"
+              width="17"
+              height="17"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2.2"
+              strokeWidth="1.75"
               strokeLinecap="round"
               strokeLinejoin="round"
             >
@@ -229,7 +229,7 @@ export function NaturalLanguageQueryBar({
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2.3"
+                  strokeWidth="1.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
@@ -246,6 +246,7 @@ export function NaturalLanguageQueryBar({
           type="submit"
           variant="primary"
           disabled={isLocked}
+          loading={isRunning}
           className="fs-query-submit"
           data-testid="nl-query-submit-btn"
         >
@@ -276,8 +277,26 @@ export function NaturalLanguageQueryBar({
 
       {!hasLedgerData ? (
         <div className="fs-query-empty" data-testid="nl-query-empty-state">
-          Upload a CSV or Excel (.xlsx) ledger above to ask natural-language questions like &ldquo;
-          {placeholder}&rdquo;.
+          <span className="fs-empty-icon" aria-hidden="true">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </span>
+          <span className="fs-empty-title">Ask anything once your ledger is uploaded</span>
+          <span className="fs-empty-copy">
+            Upload a CSV or Excel (.xlsx) file above to ask questions like &ldquo;{placeholder}
+            &rdquo;.
+          </span>
         </div>
       ) : null}
 

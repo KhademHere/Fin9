@@ -685,12 +685,12 @@ export function UploadData({
         >
           {showSuccessCheckmark ? (
             <svg
-              width="22"
-              height="22"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2.6"
+              strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
             >
@@ -698,12 +698,12 @@ export function UploadData({
             </svg>
           ) : (
             <svg
-              width="22"
-              height="22"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2.2"
+              strokeWidth="1.75"
               strokeLinecap="round"
               strokeLinejoin="round"
             >
@@ -1044,12 +1044,14 @@ export function UploadData({
             {onProcessFiles ? (
               <button
                 type="button"
-                className="fs-btn fs-btn-primary"
+                className={`fs-btn fs-btn-primary${busy ? ' is-loading' : ''}`}
                 disabled={isLocked}
+                aria-busy={busy || undefined}
                 onClick={() => void handleProcessClick()}
                 data-testid="upload-data-process-btn"
               >
-                {busy ? 'Processing…' : 'Process dataset'}
+                {busy ? <span className="fs-spinner" aria-hidden="true" /> : null}
+                <span>{busy ? 'Processing…' : 'Process dataset'}</span>
               </button>
             ) : null}
             <button

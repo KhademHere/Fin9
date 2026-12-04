@@ -14,7 +14,7 @@ export interface ThemeToggleProps {
 }
 
 /**
- * Persistent Light / Dark Mode toggle control adhering to the 5-color brand palette.
+ * Persistent Light / Dark Mode toggle control with crisp 1.75px stroke icons.
  * Synchronizes across both React views and the StoryPlayer top bar via `src/design/theme.ts`.
  */
 export function ThemeToggle({ className = '', compact = false, onChange }: ThemeToggleProps) {
@@ -52,7 +52,7 @@ export function ThemeToggle({ className = '', compact = false, onChange }: Theme
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="1.75"
             strokeLinecap="round"
             strokeLinejoin="round"
           >
@@ -73,7 +73,7 @@ export function ThemeToggle({ className = '', compact = false, onChange }: Theme
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="1.75"
             strokeLinecap="round"
             strokeLinejoin="round"
           >

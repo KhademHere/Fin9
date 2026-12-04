@@ -2,9 +2,9 @@
  * Persistent Light / Dark Theme Manager (`src/design/theme.ts`)
  *
  * Manages the `data-theme="light" | "dark"` attribute on `document.documentElement`,
- * persists explicit user preference in `localStorage`, respects the OS
- * `prefers-color-scheme` preference on initial load, and keeps `<meta name="theme-color">`
- * synchronized with the active canvas color (`#FAF6FA` in light mode, `#0E103D` in dark mode).
+ * persists explicit user preference in `localStorage` (`fs-theme-mode`), respects the
+ * OS `prefers-color-scheme` preference on initial load, and keeps `<meta name="theme-color">`
+ * synchronized with the active canvas color (`#F8F9FB` in light mode, `#0B0F17` in dark mode).
  */
 
 export type ThemeMode = 'light' | 'dark';
@@ -12,13 +12,14 @@ export type ThemeMode = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'fs-theme-mode';
 
 export const THEME_CANVAS_HEX: Record<ThemeMode, string> = {
-  light: '#FAF6FA',
-  dark: '#0E103D',
+  light: '#F8F9FB',
+  dark: '#0B0F17',
 };
 
 export interface ThemeTokens {
   bgCanvas: string;
   bgSurface: string;
+  bgSurfaceSubtle: string;
   bgSurfaceHighlight: string;
   bgGlass: string;
   borderSubtle: string;
@@ -31,45 +32,58 @@ export interface ThemeTokens {
   accentPrimaryHover: string;
   accentSecondary: string;
   focusOutline: string;
+  statusSuccess: string;
+  statusWarning: string;
+  statusError: string;
+  statusInfo: string;
 }
 
 /**
- * Canonical Light & Dark theme token maps built strictly from the 5-color brand palette:
- * Pale Lavender (#F2D7EE), Dusty Rose (#D3BCC0), Orchid Mauve (#A5668B),
- * Deep Plum (#69306D), and Midnight Indigo (#0E103D).
+ * Calm neutral foundation (90% of the UI) paired with the application's restrained
+ * Deep Plum brand accent (#69306D light / #7C3A82 dark) and standard semantic hues.
  */
 export const THEME_TOKENS: Record<ThemeMode, ThemeTokens> = {
   light: {
-    bgCanvas: '#FAF6FA',
+    bgCanvas: '#F8F9FB',
     bgSurface: '#FFFFFF',
-    bgSurfaceHighlight: '#F2D7EE',
-    bgGlass: 'rgba(255, 255, 255, 0.82)',
-    borderSubtle: '#D3BCC0',
-    borderStrong: '#A5668B',
-    textPrimary: '#0E103D',
-    textSecondary: '#433E5E',
+    bgSurfaceSubtle: '#F1F5F9',
+    bgSurfaceHighlight: '#F6EFF7',
+    bgGlass: 'rgba(255, 255, 255, 0.92)',
+    borderSubtle: '#E2E8F0',
+    borderStrong: '#CBD5E1',
+    textPrimary: '#0F172A',
+    textSecondary: '#475569',
     textAccent: '#69306D',
     accentPrimary: '#69306D',
     accentPrimaryFg: '#FFFFFF',
-    accentPrimaryHover: '#A5668B',
-    accentSecondary: '#A5668B',
+    accentPrimaryHover: '#58265C',
+    accentSecondary: '#8B5A8E',
     focusOutline: '#69306D',
+    statusSuccess: '#15803D',
+    statusWarning: '#B45309',
+    statusError: '#B91C1C',
+    statusInfo: '#1D4ED8',
   },
   dark: {
-    bgCanvas: '#0E103D',
-    bgSurface: '#16184D',
-    bgSurfaceHighlight: '#211D59',
-    bgGlass: 'rgba(14, 16, 61, 0.78)',
-    borderSubtle: 'rgba(211, 188, 192, 0.18)',
-    borderStrong: '#A5668B',
-    textPrimary: '#F2D7EE',
-    textSecondary: '#D3BCC0',
-    textAccent: '#F2D7EE',
-    accentPrimary: '#69306D',
-    accentPrimaryFg: '#F2D7EE',
-    accentPrimaryHover: '#A5668B',
-    accentSecondary: '#A5668B',
-    focusOutline: '#F2D7EE',
+    bgCanvas: '#0B0F17',
+    bgSurface: '#161B26',
+    bgSurfaceSubtle: '#1E2534',
+    bgSurfaceHighlight: '#241E30',
+    bgGlass: 'rgba(22, 27, 38, 0.92)',
+    borderSubtle: 'rgba(255, 255, 255, 0.09)',
+    borderStrong: 'rgba(255, 255, 255, 0.16)',
+    textPrimary: '#F1F5F9',
+    textSecondary: '#94A3B8',
+    textAccent: '#D8A8DC',
+    accentPrimary: '#7C3A82',
+    accentPrimaryFg: '#FFFFFF',
+    accentPrimaryHover: '#914A98',
+    accentSecondary: '#C493C8',
+    focusOutline: '#D8A8DC',
+    statusSuccess: '#86EFAC',
+    statusWarning: '#FCD34D',
+    statusError: '#FCA5A5',
+    statusInfo: '#93C5FD',
   },
 };
 
