@@ -1391,6 +1391,31 @@ body.show-dev-bar #chnav {
   flex-wrap: wrap;
 }
 
+.fs-chart-header-text {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.fs-chart-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.fs-chart-export-btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 13.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fs-chart-export-btn svg {
+  color: var(--brand-plum);
+  flex-shrink: 0;
+}
+
 .fs-chart-title {
   font-size: 16px;
   font-weight: 700;

@@ -1,4 +1,12 @@
-import { useCallback, useId, useMemo, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import {
   Bar,
   BarChart,
@@ -13,6 +21,7 @@ import {
 } from 'recharts';
 import { formatMoneyMinor, type Transaction } from '../../contracts/data.js';
 import { CATEGORY_LABELS } from '../design/palette.js';
+import { Button } from './Button';
 
 const SHORT_MONTHS = [
   'Jan',
@@ -282,6 +291,15 @@ export interface CategoryYoYSummary {
   readonly totalInflowCount: number;
 }
 
+export interface RevenueChartCsvExport {
+  readonly filename: string;
+  readonly csv: string;
+  readonly rowCount: number;
+  readonly viewMode: RevenueChartViewMode;
+  readonly priorYearOverlay: boolean;
+  readonly selectedPriorYear: string | null;
+}
+
 export interface MonthlyRevenueChartProps {
   /** Parsed ledger transactions to visualize revenue trends from. */
   transactions: readonly Transaction[];
@@ -309,6 +327,8 @@ export interface MonthlyRevenueChartProps {
   defaultSelectedPriorYear?: string | null;
   /** Callback fired when the user chooses a different previous year to overlay. */
   onSelectedPriorYearChange?: (year: string) => void;
+  /** Optional callback fired whenever the user exports the currently viewed revenue data as CSV. */
+  onExportCsv?: (exported: RevenueChartCsvExport) => void;
   /** Optional pre-selected hovered month key (`YYYY-MM`) for controlled inspection or testing. */
   initialHoveredMonthKey?: string | null;
   /** Optional pre-selected hovered key for any view mode (`YYYY-MM`, `01`..`12`, `YYYY-Q#`, `Q1`..`Q4`, or categoryKey). */
@@ -1836,11 +1856,300 @@ function AnnotationIcon({ kind }: { kind?: RevenueAnnotationKind }) {
   );
 }
 
+function escapeCsvTextCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  if (/[",\n\r]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+function formatCsvMinorDecimal(amountMinor: number): string {
+  return (amountMinor / 100).toFixed(2);
+}
+
+function formatCsvOptionalPct(pct: number | null): string {
+  return pct !== null ? pct.toFixed(1) : '';
+}
+
+function formatCsvOptionalMinorDecimal(deltaMinor: number | null): string {
+  return deltaMinor !== null ? (deltaMinor / 100).toFixed(2) : '';
+}
+
+function sanitizeCsvFilenameSlug(datasetName?: string): string {
+  if (!datasetName) return 'revenue';
+  const withoutExt = datasetName.replace(/\.(csv|xlsx|xls|json|tsv)$/i, '');
+  const slug = withoutExt
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'revenue';
+}
+
+function serializeCsvRows(
+  headers: readonly string[],
+  rows: readonly (readonly { value: string; numeric?: boolean }[])[]
+): string {
+  const headerLine = headers.map((h) => escapeCsvTextCell(h)).join(',');
+  const dataLines = rows.map((row) =>
+    row
+      .map((cell) => (cell.numeric ? cell.value : escapeCsvTextCell(cell.value)))
+      .join(',')
+  );
+  return [headerLine, ...dataLines].join('\n');
+}
+
+export interface BuildRevenueChartCsvParams {
+  transactions: readonly Transaction[];
+  viewMode: RevenueChartViewMode;
+  priorYearOverlay?: boolean;
+  selectedPriorYear?: string | null;
+  datasetName?: string;
+}
+
+/**
+ * Builds an RFC-4180 CSV export payload matching the exact chart view, active
+ * filters, and optional Prior Year vs Current Year overlay currently displayed.
+ */
+export function buildRevenueChartCsv({
+  transactions,
+  viewMode,
+  priorYearOverlay = false,
+  selectedPriorYear = null,
+  datasetName,
+}: BuildRevenueChartCsvParams): RevenueChartCsvExport {
+  const baseSlug = sanitizeCsvFilenameSlug(datasetName);
+  const yoySummary = computeYearOverYearComparison(transactions, selectedPriorYear);
+  const canOverlay = yoySummary.previousYearOptions.length > 0;
+  const effectiveOverlay = canOverlay && (viewMode === 'yoy' || priorYearOverlay);
+  const resolvedPriorYear = effectiveOverlay ? yoySummary.previousYear : null;
+
+  if (viewMode === 'yoy' || (viewMode === 'monthly' && effectiveOverlay)) {
+    const curYear = yoySummary.currentYear ?? 'Current';
+    const prevYear = yoySummary.previousYear;
+    if (yoySummary.hasComparisonYear && prevYear) {
+      const headers = [
+        'Month',
+        `Current Year (${curYear}) Revenue`,
+        'Current Year Inflows',
+        `Prior Year (${prevYear}) Revenue`,
+        'Prior Year Inflows',
+        'YoY Change',
+        'YoY Change (%)',
+        'Annotation',
+      ];
+      const rows = yoySummary.points.map((pt) => [
+        { value: FULL_MONTHS[pt.monthIndex - 1] ?? pt.label },
+        { value: formatCsvMinorDecimal(pt.currentRevenueMinor), numeric: true },
+        { value: String(pt.currentCount), numeric: true },
+        { value: formatCsvMinorDecimal(pt.previousRevenueMinor), numeric: true },
+        { value: String(pt.previousCount), numeric: true },
+        { value: formatCsvOptionalMinorDecimal(pt.yoyDeltaMinor), numeric: true },
+        { value: formatCsvOptionalPct(pt.yoyDeltaPct), numeric: true },
+        { value: pt.annotation?.headline ?? '' },
+      ]);
+      return {
+        filename: `${baseSlug}-${viewMode === 'monthly' ? 'monthly' : 'yoy'}-${curYear}-vs-${prevYear}.csv`,
+        csv: serializeCsvRows(headers, rows),
+        rowCount: rows.length,
+        viewMode,
+        priorYearOverlay: effectiveOverlay,
+        selectedPriorYear: prevYear,
+      };
+    }
+
+    const headers = ['Month', `${curYear} Revenue`, 'Inflow Count', 'Annotation'];
+    const rows = yoySummary.points.map((pt) => [
+      { value: FULL_MONTHS[pt.monthIndex - 1] ?? pt.label },
+      { value: formatCsvMinorDecimal(pt.currentRevenueMinor), numeric: true },
+      { value: String(pt.currentCount), numeric: true },
+      { value: pt.annotation?.headline ?? '' },
+    ]);
+    return {
+      filename: `${baseSlug}-yoy-${curYear}.csv`,
+      csv: serializeCsvRows(headers, rows),
+      rowCount: rows.length,
+      viewMode,
+      priorYearOverlay: false,
+      selectedPriorYear: null,
+    };
+  }
+
+  if (viewMode === 'quarterly') {
+    if (effectiveOverlay) {
+      const qYoY = computeQuarterlyYoYOverlay(transactions, selectedPriorYear);
+      const curYear = qYoY.currentYear ?? 'Current';
+      const prevYear = qYoY.previousYear ?? 'Prior';
+      const headers = [
+        'Quarter',
+        'Period',
+        `Current Year (${curYear}) Revenue`,
+        'Current Year Inflows',
+        `Prior Year (${prevYear}) Revenue`,
+        'Prior Year Inflows',
+        'YoY Change',
+        'YoY Change (%)',
+        'Annotation',
+      ];
+      const rows = qYoY.points.map((pt) => [
+        { value: pt.label },
+        { value: pt.fullLabel },
+        { value: formatCsvMinorDecimal(pt.currentRevenueMinor), numeric: true },
+        { value: String(pt.currentCount), numeric: true },
+        { value: formatCsvMinorDecimal(pt.previousRevenueMinor), numeric: true },
+        { value: String(pt.previousCount), numeric: true },
+        { value: formatCsvOptionalMinorDecimal(pt.yoyDeltaMinor), numeric: true },
+        { value: formatCsvOptionalPct(pt.yoyDeltaPct), numeric: true },
+        { value: pt.annotation?.headline ?? '' },
+      ]);
+      return {
+        filename: `${baseSlug}-quarterly-${curYear}-vs-${prevYear}.csv`,
+        csv: serializeCsvRows(headers, rows),
+        rowCount: rows.length,
+        viewMode,
+        priorYearOverlay: true,
+        selectedPriorYear: qYoY.previousYear,
+      };
+    }
+
+    const quarterly = computeQuarterlyGrowthTrends(transactions);
+    const headers = [
+      'Quarter Key',
+      'Quarter',
+      'Revenue',
+      'Inflow Count',
+      'QoQ Change',
+      'QoQ Change (%)',
+      'Vs Quarterly Avg (%)',
+      'Annotation',
+    ];
+    const rows = quarterly.points.map((pt) => [
+      { value: pt.quarterKey },
+      { value: pt.fullLabel },
+      { value: formatCsvMinorDecimal(pt.revenueMinor), numeric: true },
+      { value: String(pt.transactionCount), numeric: true },
+      { value: formatCsvOptionalMinorDecimal(pt.qoqDeltaMinor), numeric: true },
+      { value: formatCsvOptionalPct(pt.qoqDeltaPct), numeric: true },
+      { value: formatCsvOptionalPct(pt.vsAvgPct), numeric: true },
+      { value: pt.annotation?.headline ?? '' },
+    ]);
+    return {
+      filename: `${baseSlug}-quarterly-growth.csv`,
+      csv: serializeCsvRows(headers, rows),
+      rowCount: rows.length,
+      viewMode,
+      priorYearOverlay: false,
+      selectedPriorYear: null,
+    };
+  }
+
+  if (viewMode === 'category') {
+    if (effectiveOverlay) {
+      const catYoY = computeCategoryYoYOverlay(transactions, selectedPriorYear);
+      const curYear = catYoY.currentYear ?? 'Current';
+      const prevYear = catYoY.previousYear ?? 'Prior';
+      const labelHeader = catYoY.groupingBasis === 'stream' ? 'Revenue Stream' : 'Category';
+      const headers = [
+        labelHeader,
+        `Current Year (${curYear}) Revenue`,
+        'Current Year Share (%)',
+        'Current Year Inflows',
+        `Prior Year (${prevYear}) Revenue`,
+        'Prior Year Inflows',
+        'YoY Change',
+        'YoY Change (%)',
+        'Annotation',
+      ];
+      const rows = catYoY.points.map((pt) => [
+        { value: pt.fullLabel },
+        { value: formatCsvMinorDecimal(pt.currentRevenueMinor), numeric: true },
+        { value: pt.sharePct.toFixed(1), numeric: true },
+        { value: String(pt.currentCount), numeric: true },
+        { value: formatCsvMinorDecimal(pt.previousRevenueMinor), numeric: true },
+        { value: String(pt.previousCount), numeric: true },
+        { value: formatCsvOptionalMinorDecimal(pt.yoyDeltaMinor), numeric: true },
+        { value: formatCsvOptionalPct(pt.yoyDeltaPct), numeric: true },
+        { value: pt.annotation?.headline ?? '' },
+      ]);
+      return {
+        filename: `${baseSlug}-category-${curYear}-vs-${prevYear}.csv`,
+        csv: serializeCsvRows(headers, rows),
+        rowCount: rows.length,
+        viewMode,
+        priorYearOverlay: true,
+        selectedPriorYear: catYoY.previousYear,
+      };
+    }
+
+    const category = computeCategoryRevenueBreakdown(transactions);
+    const labelHeader = category.groupingBasis === 'stream' ? 'Revenue Stream' : 'Category';
+    const headers = [labelHeader, 'Revenue', 'Share (%)', 'Inflow Count', 'Annotation'];
+    const rows = category.points.map((pt) => [
+      { value: pt.fullLabel },
+      { value: formatCsvMinorDecimal(pt.revenueMinor), numeric: true },
+      { value: pt.sharePct.toFixed(1), numeric: true },
+      { value: String(pt.transactionCount), numeric: true },
+      { value: pt.annotation?.headline ?? '' },
+    ]);
+    return {
+      filename: `${baseSlug}-category-breakdown.csv`,
+      csv: serializeCsvRows(headers, rows),
+      rowCount: rows.length,
+      viewMode,
+      priorYearOverlay: false,
+      selectedPriorYear: null,
+    };
+  }
+
+  // Default: Monthly Trends (no prior-year overlay)
+  const monthly = computeMonthlyRevenueTrends(transactions);
+  const headers = [
+    'Month Key',
+    'Month',
+    'Revenue',
+    'Inflow Count',
+    'MoM Change (%)',
+    'Vs Monthly Avg (%)',
+    'Annotation',
+  ];
+  const rows = monthly.points.map((pt) => [
+    { value: pt.monthKey },
+    { value: pt.fullLabel },
+    { value: formatCsvMinorDecimal(pt.revenueMinor), numeric: true },
+    { value: String(pt.transactionCount), numeric: true },
+    { value: formatCsvOptionalPct(pt.momDeltaPct), numeric: true },
+    { value: formatCsvOptionalPct(pt.vsAvgPct), numeric: true },
+    { value: pt.annotation?.headline ?? '' },
+  ]);
+  return {
+    filename: `${baseSlug}-monthly-revenue.csv`,
+    csv: serializeCsvRows(headers, rows),
+    rowCount: rows.length,
+    viewMode: 'monthly',
+    priorYearOverlay: false,
+    selectedPriorYear: resolvedPriorYear,
+  };
+}
+
+function triggerBrowserCsvDownload(filename: string, csvContent: string): void {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(objectUrl);
+}
+
 /**
  * Visualizes revenue trends from parsed ledger data using Recharts with interactive
  * view toggles ('Monthly Trends', 'Year-over-Year', 'Quarterly Growth', and
  * 'Category Breakdown'), selectable 'Prior Year vs Current Year' overlay controls,
- * and hover/focus peak & anomaly annotations.
+ * CSV export for the active view, and hover/focus peak & anomaly annotations.
  */
 export function MonthlyRevenueChart({
   transactions,
@@ -1856,6 +2165,7 @@ export function MonthlyRevenueChart({
   selectedPriorYear,
   defaultSelectedPriorYear = null,
   onSelectedPriorYearChange,
+  onExportCsv,
   initialHoveredMonthKey = null,
   initialHoveredKey = null,
   className = '',
@@ -1986,6 +2296,46 @@ export function MonthlyRevenueChart({
 
   const hasTransactions = transactions.length > 0;
   const hasRevenueData = monthlySummary.points.length > 0;
+
+  const [justExported, setJustExported] = useState(false);
+  const exportResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (exportResetTimerRef.current !== null) {
+        clearTimeout(exportResetTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleExportCsv = useCallback(() => {
+    if (!hasRevenueData) return;
+    const exported = buildRevenueChartCsv({
+      transactions,
+      viewMode: activeView,
+      priorYearOverlay: isOverlayActive,
+      selectedPriorYear: resolvedPriorYear,
+      datasetName,
+    });
+    triggerBrowserCsvDownload(exported.filename, exported.csv);
+    onExportCsv?.(exported);
+    setJustExported(true);
+    if (exportResetTimerRef.current !== null) {
+      clearTimeout(exportResetTimerRef.current);
+    }
+    exportResetTimerRef.current = setTimeout(() => {
+      setJustExported(false);
+      exportResetTimerRef.current = null;
+    }, 1800);
+  }, [
+    activeView,
+    datasetName,
+    hasRevenueData,
+    isOverlayActive,
+    onExportCsv,
+    resolvedPriorYear,
+    transactions,
+  ]);
 
   // Active point resolution per view & overlay mode
   const activeMonthlyPoint = useMemo(() => {
@@ -2525,11 +2875,54 @@ export function MonthlyRevenueChart({
         data-testid="monthly-revenue-chart-panel"
       >
         <div className="fs-chart-header">
-          <div>
+          <div className="fs-chart-header-text">
             <h2 className="fs-chart-title" data-testid="monthly-revenue-heading">
               {chartHeading}
             </h2>
             <p className="fs-chart-subtitle">{chartSubtitle}</p>
+          </div>
+          <div className="fs-chart-header-actions">
+            <Button
+              variant="secondary"
+              className="fs-chart-export-btn"
+              onClick={handleExportCsv}
+              disabled={!hasRevenueData}
+              aria-label={`Export ${chartHeading} as CSV`}
+              data-testid="monthly-revenue-export-csv"
+            >
+              {justExported ? (
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              ) : (
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+              )}
+              <span>{justExported ? 'Exported CSV' : 'Export CSV'}</span>
+            </Button>
           </div>
         </div>
 

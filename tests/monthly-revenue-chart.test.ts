@@ -6,6 +6,7 @@ import { ingestFilesDeterministically } from '../pipeline/ingest-business.js';
 import {
   CHART_VIEW_OPTIONS,
   MonthlyRevenueChart,
+  buildRevenueChartCsv,
   computeCategoryRevenueBreakdown,
   computeCategoryYoYOverlay,
   computeMonthlyRevenueTrends,
@@ -409,5 +410,108 @@ describe('MonthlyRevenueChart & monthly revenue aggregation', () => {
     );
     expect(singleYearHtml).toContain('data-testid="prior-year-unavailable-note"');
     expect(singleYearHtml).toContain('Single-year ledger (2025)');
+  });
+
+  it('renders an Export CSV button in the header and builds accurate CSV exports for every filtered view and overlay', () => {
+    const multiYearTxns: Transaction[] = [
+      makeTxn('y24-1', '2024-01-10', 1000000, 'in', 'Enterprise Wire', {
+        categoryLabel: 'Enterprise, ARR',
+      }),
+      makeTxn('y24-2', '2024-04-10', 1200000, 'in', 'Self-Serve', {
+        categoryLabel: 'Self-Serve SaaS',
+      }),
+      makeTxn('y25-1', '2025-01-10', 1500000, 'in', 'Enterprise Wire', {
+        categoryLabel: 'Enterprise, ARR',
+      }),
+      makeTxn('y25-2', '2025-04-10', 2400000, 'in', 'Self-Serve', {
+        categoryLabel: 'Self-Serve SaaS',
+      }),
+    ];
+
+    // Header button is enabled when revenue data exists and disabled when empty
+    const populatedHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: multiYearTxns,
+        datasetName: 'nimbus_fy25.csv',
+      })
+    );
+    expect(populatedHtml).toContain('data-testid="monthly-revenue-export-csv"');
+    expect(populatedHtml).toContain('Export CSV');
+    expect(populatedHtml).not.toMatch(/data-testid="monthly-revenue-export-csv"[^>]*disabled/);
+
+    const emptyHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, { transactions: [] })
+    );
+    expect(emptyHtml).toContain('data-testid="monthly-revenue-export-csv"');
+    expect(emptyHtml).toMatch(/disabled=""[^>]*data-testid="monthly-revenue-export-csv"|data-testid="monthly-revenue-export-csv"[^>]*disabled/);
+
+    // 1. Monthly Trends CSV
+    const monthlyCsv = buildRevenueChartCsv({
+      transactions: multiYearTxns.slice(2),
+      viewMode: 'monthly',
+      datasetName: 'nimbus_fy25.csv',
+    });
+    expect(monthlyCsv.filename).toBe('nimbus-fy25-monthly-revenue.csv');
+    expect(monthlyCsv.rowCount).toBe(4);
+    expect(monthlyCsv.csv.split('\n')[0]).toBe(
+      'Month Key,Month,Revenue,Inflow Count,MoM Change (%),Vs Monthly Avg (%),Annotation'
+    );
+    expect(monthlyCsv.csv).toContain('2025-01,January 2025,15000.00,1');
+    expect(monthlyCsv.csv).toContain('2025-04,April 2025,24000.00,1');
+
+    // 2. Prior Year vs Current Year Monthly Overlay CSV
+    const yoyOverlayCsv = buildRevenueChartCsv({
+      transactions: multiYearTxns,
+      viewMode: 'monthly',
+      priorYearOverlay: true,
+      selectedPriorYear: '2024',
+      datasetName: 'nimbus_fy25.csv',
+    });
+    expect(yoyOverlayCsv.filename).toBe('nimbus-fy25-monthly-2025-vs-2024.csv');
+    expect(yoyOverlayCsv.csv.split('\n')[0]).toBe(
+      'Month,Current Year (2025) Revenue,Current Year Inflows,Prior Year (2024) Revenue,Prior Year Inflows,YoY Change,YoY Change (%),Annotation'
+    );
+    expect(yoyOverlayCsv.csv).toContain('January,15000.00,1,10000.00,1,5000.00,50.0');
+    expect(yoyOverlayCsv.csv).toContain('April,24000.00,1,12000.00,1,12000.00,100.0');
+
+    // 3. Quarterly Growth CSV (with and without prior-year overlay)
+    const quarterlyCsv = buildRevenueChartCsv({
+      transactions: multiYearTxns.slice(2),
+      viewMode: 'quarterly',
+      datasetName: 'nimbus_fy25.csv',
+    });
+    expect(quarterlyCsv.filename).toBe('nimbus-fy25-quarterly-growth.csv');
+    expect(quarterlyCsv.rowCount).toBe(2);
+    expect(quarterlyCsv.csv).toContain('2025-Q2,Q2 2025 (Apr–Jun),24000.00,1,9000.00,60.0');
+
+    const quarterlyOverlayCsv = buildRevenueChartCsv({
+      transactions: multiYearTxns,
+      viewMode: 'quarterly',
+      priorYearOverlay: true,
+      selectedPriorYear: '2024',
+      datasetName: 'nimbus_fy25.csv',
+    });
+    expect(quarterlyOverlayCsv.filename).toBe('nimbus-fy25-quarterly-2025-vs-2024.csv');
+    expect(quarterlyOverlayCsv.csv).toContain('Q2,Q2 (Apr–Jun) — 2025 vs 2024,24000.00,1,12000.00,1,12000.00,100.0');
+
+    // 4. Category Breakdown CSV with proper RFC-4180 comma quoting & overlay support
+    const categoryCsv = buildRevenueChartCsv({
+      transactions: multiYearTxns.slice(2),
+      viewMode: 'category',
+      datasetName: 'nimbus_fy25.csv',
+    });
+    expect(categoryCsv.filename).toBe('nimbus-fy25-category-breakdown.csv');
+    expect(categoryCsv.csv).toContain('"Enterprise, ARR",15000.00,38.5,1');
+    expect(categoryCsv.csv).toContain('Self-Serve SaaS,24000.00,61.5,1');
+
+    const categoryOverlayCsv = buildRevenueChartCsv({
+      transactions: multiYearTxns,
+      viewMode: 'category',
+      priorYearOverlay: true,
+      selectedPriorYear: '2024',
+      datasetName: 'nimbus_fy25.csv',
+    });
+    expect(categoryOverlayCsv.filename).toBe('nimbus-fy25-category-2025-vs-2024.csv');
+    expect(categoryOverlayCsv.csv).toContain('"Enterprise, ARR",15000.00,38.5,1,10000.00,1,5000.00,50.0');
   });
 });
