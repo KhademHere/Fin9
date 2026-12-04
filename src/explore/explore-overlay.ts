@@ -75,7 +75,7 @@ export class ExploreOverlay {
       tip = document.createElement('div');
       tip.id = 'tip';
       tip.style.cssText =
-        'position:absolute;left:0;top:0;background:#FAF1F9;color:#0E103D;font:500 13px/1.45 "JetBrains Mono",monospace;padding:12px 16px;pointer-events:none;opacity:0;white-space:nowrap;border:1.5px solid #A5668B;border-radius:10px;z-index:30;box-shadow:0 12px 28px rgba(14,16,61,0.42);';
+        'position:absolute;left:0;top:0;background:var(--bg-glass);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));color:var(--text-primary);font:500 13px/1.45 "JetBrains Mono",monospace;padding:12px 16px;pointer-events:none;opacity:0;white-space:nowrap;border:1px solid var(--border-strong);border-radius:12px;z-index:30;box-shadow:var(--shadow-floating);';
       chromeParent.appendChild(tip);
     }
     this.tipEl = tip;
@@ -88,8 +88,8 @@ export class ExploreOverlay {
       pill.id = 'pill';
       pill.dataset.testid = 'drag-pill';
       pill.style.cssText =
-        'position:absolute;left:0;top:0;background:#FAF1F9;color:#0E103D;padding:12px 16px;pointer-events:none;opacity:0;white-space:nowrap;border:1.5px solid #69306D;border-radius:10px;z-index:30;box-shadow:0 12px 28px rgba(14,16,61,0.42);';
-      pill.innerHTML = `<div class="num" style="font-size:40px;color:#69306D"><sup id="pillsup">US$</sup><span id="pillv">0</span></div><div class="lab" id="pilll" style="font-size:11.5px;color:#0E103D;position:static;margin-top:4px"></div>`;
+        'position:absolute;left:0;top:0;background:var(--bg-glass);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));color:var(--text-primary);padding:12px 16px;pointer-events:none;opacity:0;white-space:nowrap;border:1px solid var(--border-strong);border-radius:12px;z-index:30;box-shadow:var(--shadow-floating);';
+      pill.innerHTML = `<div class="num" style="font-size:40px;color:var(--text-accent)"><sup id="pillsup">US$</sup><span id="pillv">0</span></div><div class="lab" id="pilll" style="font-size:11.5px;color:var(--text-secondary);position:static;margin-top:4px"></div>`;
       chromeParent.appendChild(pill);
     }
 
@@ -144,13 +144,13 @@ export class ExploreOverlay {
       <div class="lab tx" style="position:absolute;left:160px;top:766px;color:#D3BCC0" id="exday-kicker">HOVERED DAY</div>
       <div class="tx" id="exday" data-testid="explore-day-readout" style="position:absolute;left:160px;top:798px;font-size:64px;font-weight:700;letter-spacing:-0.03em;color:#F2D7EE;white-space:nowrap">—</div>
       <div class="lab tx" id="exdet" data-testid="explore-detail-readout" style="position:absolute;left:160px;top:884px;font-size:13px;color:#D3BCC0;width:960px">Move over the calendar grid or select a category filter</div>
-      <div class="blk later" data-ax="b" id="exsel" data-testid="explore-selection-block" style="position:absolute;left:1220px;top:720px;width:636px;height:296px;background:#FAF1F9;color:#0E103D;border:1.5px solid #A5668B;border-radius:14px;transform-origin:50% 100%;transform:scaleY(0)">
-        <div class="lab tx" style="position:absolute;left:28px;top:22px;right:28px;display:flex;justify-content:space-between;align-items:center;color:#69306D">
+      <div class="blk later" data-ax="b" id="exsel" data-testid="explore-selection-block" style="position:absolute;left:1220px;top:720px;width:636px;height:296px;background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:16px;box-shadow:var(--shadow-floating);transform-origin:50% 100%;transform:scaleY(0)">
+        <div class="lab tx" style="position:absolute;left:28px;top:22px;right:28px;display:flex;justify-content:space-between;align-items:center;color:var(--text-secondary)">
           <span id="exsel-title">SELECTION</span>
-          <button type="button" id="exsel-receipts-btn" data-testid="selection-receipts-btn" style="font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:700;min-height:40px;padding:8px 16px;border-radius:8px;background:#69306D;color:#F2D7EE;border:1.5px solid #69306D;cursor:pointer;pointer-events:auto;">Receipts</button>
+          <button type="button" id="exsel-receipts-btn" data-testid="selection-receipts-btn" class="fs-btn fs-btn-primary" style="min-height:40px;padding:8px 16px;pointer-events:auto;">Receipts</button>
         </div>
-        <div class="num tx" style="position:absolute;left:24px;top:70px;font-size:120px;color:#0E103D"><sup id="exselsup" style="color:#69306D">US$</sup><span id="exselv">0</span></div>
-        <div class="lab tx" id="exsell" style="position:absolute;left:28px;bottom:22px;font-size:12px;color:#69306D"></div>
+        <div class="num tx" style="position:absolute;left:24px;top:70px;font-size:120px;color:var(--text-primary)"><sup id="exselsup" style="color:var(--text-accent)">US$</sup><span id="exselv">0</span></div>
+        <div class="lab tx" id="exsell" style="position:absolute;left:28px;bottom:22px;font-size:12px;color:var(--text-secondary)"></div>
       </div>
     `;
 

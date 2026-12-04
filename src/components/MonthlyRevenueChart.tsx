@@ -2566,25 +2566,25 @@ export function MonthlyRevenueChart({
     : '';
 
   const getMonthlyBarFill = (entry: MonthlyRevenuePoint): string => {
-    if (entry.isPeak) return '#69306D';
-    if (entry.annotation?.kind === 'drop') return '#D3BCC0';
-    if (entry.annotation?.kind === 'surge') return '#0E103D';
-    return '#A5668B';
+    if (entry.isPeak) return 'var(--chart-bar-peak, #69306D)';
+    if (entry.annotation?.kind === 'drop') return 'var(--chart-bar-muted, #D3BCC0)';
+    if (entry.annotation?.kind === 'surge') return 'var(--chart-bar-surge, #0E103D)';
+    return 'var(--chart-bar-standard, #A5668B)';
   };
 
   const getQuarterlyBarFill = (entry: QuarterlyGrowthPoint): string => {
-    if (entry.isPeak) return '#69306D';
-    if (entry.annotation?.kind === 'drop') return '#D3BCC0';
-    if (entry.annotation?.kind === 'surge') return '#0E103D';
-    return '#A5668B';
+    if (entry.isPeak) return 'var(--chart-bar-peak, #69306D)';
+    if (entry.annotation?.kind === 'drop') return 'var(--chart-bar-muted, #D3BCC0)';
+    if (entry.annotation?.kind === 'surge') return 'var(--chart-bar-surge, #0E103D)';
+    return 'var(--chart-bar-standard, #A5668B)';
   };
 
   const getCategoryBarFill = (entry: CategoryBreakdownPoint, idx: number): string => {
-    if (entry.categoryKey === '__other__') return '#D3BCC0';
-    if (entry.isPeak || idx === 0) return '#69306D';
-    if (idx === 1) return '#0E103D';
-    if (entry.annotation?.kind === 'drop') return '#D3BCC0';
-    return '#A5668B';
+    if (entry.categoryKey === '__other__') return 'var(--chart-bar-muted, #D3BCC0)';
+    if (entry.isPeak || idx === 0) return 'var(--chart-bar-peak, #69306D)';
+    if (idx === 1) return 'var(--chart-bar-surge, #0E103D)';
+    if (entry.annotation?.kind === 'drop') return 'var(--chart-bar-muted, #D3BCC0)';
+    return 'var(--chart-bar-standard, #A5668B)';
   };
 
   const activeTabId = `${instanceId}-tab-${activeView}`;
@@ -3297,13 +3297,13 @@ export function MonthlyRevenueChart({
                     onMouseMove={handleMonthlyMouseMove}
                     onMouseLeave={handleMouseLeave}
                   >
-                    <CartesianGrid stroke="#D3BCC0" strokeDasharray="3 3" vertical={false} />
+                    <CartesianGrid stroke="var(--chart-grid, #D3BCC0)" strokeDasharray="3 3" vertical={false} />
                     <XAxis
                       dataKey="label"
                       axisLine={false}
                       tickLine={false}
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 12,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
@@ -3317,25 +3317,25 @@ export function MonthlyRevenueChart({
                         formatCompactAxisCurrency(val, currencySymbol)
                       }
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 12,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
                     />
                     <Tooltip
-                      cursor={{ fill: 'rgba(242, 215, 238, 0.55)' }}
+                      cursor={{ fill: 'var(--chart-cursor, rgba(242, 215, 238, 0.55))' }}
                       content={<RevenueTooltip />}
                     />
                     {monthlySummary.averageMonthly > 0 ? (
                       <ReferenceLine
                         y={monthlySummary.averageMonthly}
-                        stroke="#69306D"
+                        stroke="var(--chart-ref, #69306D)"
                         strokeDasharray="4 4"
-                        strokeOpacity={0.55}
+                        strokeOpacity={0.65}
                         label={{
                           value: `Avg ${formatCompactAxisCurrency(monthlySummary.averageMonthly, currencySymbol)}`,
                           position: 'insideTopRight',
-                          fill: '#69306D',
+                          fill: 'var(--chart-ref, #69306D)',
                           fontSize: 11,
                           fontFamily: 'JetBrains Mono, monospace',
                         }}
@@ -3344,7 +3344,7 @@ export function MonthlyRevenueChart({
                     {activeMonthlyPoint ? (
                       <ReferenceLine
                         x={activeMonthlyPoint.label}
-                        stroke="#69306D"
+                        stroke="var(--chart-ref, #69306D)"
                         strokeDasharray="2 2"
                         strokeOpacity={0.65}
                       />
@@ -3365,7 +3365,11 @@ export function MonthlyRevenueChart({
                             key={entry.monthKey}
                             fill={getMonthlyBarFill(entry)}
                             stroke={
-                              isHovered ? '#0E103D' : isDrop ? '#69306D' : 'transparent'
+                              isHovered
+                                ? 'var(--chart-bar-hover-stroke, #0E103D)'
+                                : isDrop
+                                  ? 'var(--chart-bar-muted-stroke, #69306D)'
+                                  : 'transparent'
                             }
                             strokeWidth={isHovered ? 2 : isDrop ? 1.5 : 0}
                             fillOpacity={activeMonthlyPoint && !isHovered ? 0.65 : 1}
@@ -3379,14 +3383,16 @@ export function MonthlyRevenueChart({
                         y={activeMonthlyPoint.revenue}
                         r={6}
                         fill={
-                          activeMonthlyPoint.annotation.kind === 'drop' ? '#0E103D' : '#69306D'
+                          activeMonthlyPoint.annotation.kind === 'drop'
+                            ? 'var(--chart-bar-surge, #0E103D)'
+                            : 'var(--chart-bar-peak, #69306D)'
                         }
-                        stroke="#FAF1F9"
+                        stroke="var(--chart-dot-stroke, #FFFFFF)"
                         strokeWidth={2}
                         label={{
                           value: `${activeMonthlyPoint.annotation.shortLabel}: ${activeMonthlyPoint.formattedRevenue}`,
                           position: 'top',
-                          fill: '#0E103D',
+                          fill: 'var(--chart-dot-label, #0E103D)',
                           fontSize: 11.5,
                           fontWeight: 700,
                           fontFamily: 'JetBrains Mono, monospace',
@@ -3407,13 +3413,13 @@ export function MonthlyRevenueChart({
                     onMouseLeave={handleMouseLeave}
                     barGap={3}
                   >
-                    <CartesianGrid stroke="#D3BCC0" strokeDasharray="3 3" vertical={false} />
+                    <CartesianGrid stroke="var(--chart-grid, #D3BCC0)" strokeDasharray="3 3" vertical={false} />
                     <XAxis
                       dataKey="label"
                       axisLine={false}
                       tickLine={false}
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 12,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
@@ -3427,13 +3433,13 @@ export function MonthlyRevenueChart({
                         formatCompactAxisCurrency(val, currencySymbol)
                       }
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 12,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
                     />
                     <Tooltip
-                      cursor={{ fill: 'rgba(242, 215, 238, 0.55)' }}
+                      cursor={{ fill: 'var(--chart-cursor, rgba(242, 215, 238, 0.55))' }}
                       content={
                         <YearOverYearTooltip
                           currentYear={yoySummary.currentYear}
@@ -3444,7 +3450,7 @@ export function MonthlyRevenueChart({
                     {activeYoYPoint ? (
                       <ReferenceLine
                         x={activeYoYPoint.label}
-                        stroke="#69306D"
+                        stroke="var(--chart-ref, #69306D)"
                         strokeDasharray="2 2"
                         strokeOpacity={0.65}
                       />
@@ -3463,8 +3469,12 @@ export function MonthlyRevenueChart({
                           return (
                             <Cell
                               key={`prev-${entry.monthKey}`}
-                              fill="#D3BCC0"
-                              stroke={isHovered ? '#0E103D' : '#A5668B'}
+                              fill="var(--chart-bar-prior, #D3BCC0)"
+                              stroke={
+                                isHovered
+                                  ? 'var(--chart-bar-hover-stroke, #0E103D)'
+                                  : 'var(--chart-bar-prior-stroke, #A5668B)'
+                              }
                               strokeWidth={isHovered ? 1.8 : 1.2}
                               fillOpacity={activeYoYPoint && !isHovered ? 0.6 : 1}
                             />
@@ -3483,17 +3493,19 @@ export function MonthlyRevenueChart({
                       {yoySummary.points.map((entry) => {
                         const isHovered = activeYoYPoint?.monthKey === entry.monthKey;
                         const fill = entry.isPeak
-                          ? '#69306D'
+                          ? 'var(--chart-bar-peak, #69306D)'
                           : entry.annotation?.kind === 'surge'
-                            ? '#0E103D'
+                            ? 'var(--chart-bar-surge, #0E103D)'
                             : entry.annotation?.kind === 'drop'
-                              ? '#A5668B'
-                              : '#69306D';
+                              ? 'var(--chart-bar-standard, #A5668B)'
+                              : 'var(--chart-bar-peak, #69306D)';
                         return (
                           <Cell
                             key={`cur-${entry.monthKey}`}
                             fill={fill}
-                            stroke={isHovered ? '#0E103D' : 'transparent'}
+                            stroke={
+                              isHovered ? 'var(--chart-bar-hover-stroke, #0E103D)' : 'transparent'
+                            }
                             strokeWidth={isHovered ? 2 : 0}
                             fillOpacity={activeYoYPoint && !isHovered ? 0.65 : 1}
                           />
@@ -3506,9 +3518,11 @@ export function MonthlyRevenueChart({
                         y={Math.max(activeYoYPoint.currentRevenue, activeYoYPoint.previousRevenue)}
                         r={6}
                         fill={
-                          activeYoYPoint.annotation.kind === 'drop' ? '#0E103D' : '#69306D'
+                          activeYoYPoint.annotation.kind === 'drop'
+                            ? 'var(--chart-bar-surge, #0E103D)'
+                            : 'var(--chart-bar-peak, #69306D)'
                         }
-                        stroke="#FAF1F9"
+                        stroke="var(--chart-dot-stroke, #FFFFFF)"
                         strokeWidth={2}
                         label={{
                           value:
@@ -3516,7 +3530,7 @@ export function MonthlyRevenueChart({
                               ? `${activeYoYPoint.annotation.shortLabel}: ${formatSignedPct(activeYoYPoint.yoyDeltaPct)}`
                               : `${activeYoYPoint.annotation.shortLabel}: ${activeYoYPoint.formattedCurrent}`,
                           position: 'top',
-                          fill: '#0E103D',
+                          fill: 'var(--chart-dot-label, #0E103D)',
                           fontSize: 11.5,
                           fontWeight: 700,
                           fontFamily: 'JetBrains Mono, monospace',
@@ -3536,13 +3550,13 @@ export function MonthlyRevenueChart({
                     onMouseMove={handleQuarterlyMouseMove}
                     onMouseLeave={handleMouseLeave}
                   >
-                    <CartesianGrid stroke="#D3BCC0" strokeDasharray="3 3" vertical={false} />
+                    <CartesianGrid stroke="var(--chart-grid, #D3BCC0)" strokeDasharray="3 3" vertical={false} />
                     <XAxis
                       dataKey="label"
                       axisLine={false}
                       tickLine={false}
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 12,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
@@ -3556,25 +3570,25 @@ export function MonthlyRevenueChart({
                         formatCompactAxisCurrency(val, currencySymbol)
                       }
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 12,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
                     />
                     <Tooltip
-                      cursor={{ fill: 'rgba(242, 215, 238, 0.55)' }}
+                      cursor={{ fill: 'var(--chart-cursor, rgba(242, 215, 238, 0.55))' }}
                       content={<QuarterlyTooltip />}
                     />
                     {quarterlySummary.averageQuarterly > 0 ? (
                       <ReferenceLine
                         y={quarterlySummary.averageQuarterly}
-                        stroke="#69306D"
+                        stroke="var(--chart-ref, #69306D)"
                         strokeDasharray="4 4"
-                        strokeOpacity={0.55}
+                        strokeOpacity={0.65}
                         label={{
                           value: `Avg ${formatCompactAxisCurrency(quarterlySummary.averageQuarterly, currencySymbol)}`,
                           position: 'insideTopRight',
-                          fill: '#69306D',
+                          fill: 'var(--chart-ref, #69306D)',
                           fontSize: 11,
                           fontFamily: 'JetBrains Mono, monospace',
                         }}
@@ -3583,7 +3597,7 @@ export function MonthlyRevenueChart({
                     {activeQuarterlyPoint ? (
                       <ReferenceLine
                         x={activeQuarterlyPoint.label}
-                        stroke="#69306D"
+                        stroke="var(--chart-ref, #69306D)"
                         strokeDasharray="2 2"
                         strokeOpacity={0.65}
                       />
@@ -3604,7 +3618,11 @@ export function MonthlyRevenueChart({
                             key={entry.quarterKey}
                             fill={getQuarterlyBarFill(entry)}
                             stroke={
-                              isHovered ? '#0E103D' : isDrop ? '#69306D' : 'transparent'
+                              isHovered
+                                ? 'var(--chart-bar-hover-stroke, #0E103D)'
+                                : isDrop
+                                  ? 'var(--chart-bar-muted-stroke, #69306D)'
+                                  : 'transparent'
                             }
                             strokeWidth={isHovered ? 2 : isDrop ? 1.5 : 0}
                             fillOpacity={activeQuarterlyPoint && !isHovered ? 0.65 : 1}
@@ -3619,10 +3637,10 @@ export function MonthlyRevenueChart({
                         r={6}
                         fill={
                           activeQuarterlyPoint.annotation.kind === 'drop'
-                            ? '#0E103D'
-                            : '#69306D'
+                            ? 'var(--chart-bar-surge, #0E103D)'
+                            : 'var(--chart-bar-peak, #69306D)'
                         }
-                        stroke="#FAF1F9"
+                        stroke="var(--chart-dot-stroke, #FFFFFF)"
                         strokeWidth={2}
                         label={{
                           value:
@@ -3630,7 +3648,7 @@ export function MonthlyRevenueChart({
                               ? `${activeQuarterlyPoint.annotation.shortLabel}: ${formatSignedPct(activeQuarterlyPoint.qoqDeltaPct)} QoQ`
                               : `${activeQuarterlyPoint.annotation.shortLabel}: ${activeQuarterlyPoint.formattedRevenue}`,
                           position: 'top',
-                          fill: '#0E103D',
+                          fill: 'var(--chart-dot-label, #0E103D)',
                           fontSize: 11.5,
                           fontWeight: 700,
                           fontFamily: 'JetBrains Mono, monospace',
@@ -3651,13 +3669,13 @@ export function MonthlyRevenueChart({
                     onMouseLeave={handleMouseLeave}
                     barGap={4}
                   >
-                    <CartesianGrid stroke="#D3BCC0" strokeDasharray="3 3" vertical={false} />
+                    <CartesianGrid stroke="var(--chart-grid, #D3BCC0)" strokeDasharray="3 3" vertical={false} />
                     <XAxis
                       dataKey="label"
                       axisLine={false}
                       tickLine={false}
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 12,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
@@ -3671,13 +3689,13 @@ export function MonthlyRevenueChart({
                         formatCompactAxisCurrency(val, currencySymbol)
                       }
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 12,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
                     />
                     <Tooltip
-                      cursor={{ fill: 'rgba(242, 215, 238, 0.55)' }}
+                      cursor={{ fill: 'var(--chart-cursor, rgba(242, 215, 238, 0.55))' }}
                       content={
                         <YearOverYearTooltip
                           currentYear={quarterlyYoYSummary.currentYear}
@@ -3688,7 +3706,7 @@ export function MonthlyRevenueChart({
                     {activeQuarterlyYoYPoint ? (
                       <ReferenceLine
                         x={activeQuarterlyYoYPoint.label}
-                        stroke="#69306D"
+                        stroke="var(--chart-ref, #69306D)"
                         strokeDasharray="2 2"
                         strokeOpacity={0.65}
                       />
@@ -3706,8 +3724,12 @@ export function MonthlyRevenueChart({
                         return (
                           <Cell
                             key={`q-prev-${entry.quarterKey}`}
-                            fill="#D3BCC0"
-                            stroke={isHovered ? '#0E103D' : '#A5668B'}
+                            fill="var(--chart-bar-prior, #D3BCC0)"
+                            stroke={
+                              isHovered
+                                ? 'var(--chart-bar-hover-stroke, #0E103D)'
+                                : 'var(--chart-bar-prior-stroke, #A5668B)'
+                            }
                             strokeWidth={isHovered ? 1.8 : 1.2}
                             fillOpacity={activeQuarterlyYoYPoint && !isHovered ? 0.6 : 1}
                           />
@@ -3725,15 +3747,17 @@ export function MonthlyRevenueChart({
                       {quarterlyYoYSummary.points.map((entry) => {
                         const isHovered = activeQuarterlyYoYPoint?.quarterKey === entry.quarterKey;
                         const fill = entry.isPeak
-                          ? '#69306D'
+                          ? 'var(--chart-bar-peak, #69306D)'
                           : entry.annotation?.kind === 'surge'
-                            ? '#0E103D'
-                            : '#69306D';
+                            ? 'var(--chart-bar-surge, #0E103D)'
+                            : 'var(--chart-bar-peak, #69306D)';
                         return (
                           <Cell
                             key={`q-cur-${entry.quarterKey}`}
                             fill={fill}
-                            stroke={isHovered ? '#0E103D' : 'transparent'}
+                            stroke={
+                              isHovered ? 'var(--chart-bar-hover-stroke, #0E103D)' : 'transparent'
+                            }
                             strokeWidth={isHovered ? 2 : 0}
                             fillOpacity={activeQuarterlyYoYPoint && !isHovered ? 0.65 : 1}
                           />
@@ -3750,10 +3774,10 @@ export function MonthlyRevenueChart({
                         r={6}
                         fill={
                           activeQuarterlyYoYPoint.annotation.kind === 'drop'
-                            ? '#0E103D'
-                            : '#69306D'
+                            ? 'var(--chart-bar-surge, #0E103D)'
+                            : 'var(--chart-bar-peak, #69306D)'
                         }
-                        stroke="#FAF1F9"
+                        stroke="var(--chart-dot-stroke, #FFFFFF)"
                         strokeWidth={2}
                         label={{
                           value:
@@ -3761,7 +3785,7 @@ export function MonthlyRevenueChart({
                               ? `${activeQuarterlyYoYPoint.annotation.shortLabel}: ${formatSignedPct(activeQuarterlyYoYPoint.yoyDeltaPct)}`
                               : `${activeQuarterlyYoYPoint.annotation.shortLabel}: ${activeQuarterlyYoYPoint.formattedCurrent}`,
                           position: 'top',
-                          fill: '#0E103D',
+                          fill: 'var(--chart-dot-label, #0E103D)',
                           fontSize: 11.5,
                           fontWeight: 700,
                           fontFamily: 'JetBrains Mono, monospace',
@@ -3781,13 +3805,13 @@ export function MonthlyRevenueChart({
                     onMouseMove={handleCategoryMouseMove}
                     onMouseLeave={handleMouseLeave}
                   >
-                    <CartesianGrid stroke="#D3BCC0" strokeDasharray="3 3" vertical={false} />
+                    <CartesianGrid stroke="var(--chart-grid, #D3BCC0)" strokeDasharray="3 3" vertical={false} />
                     <XAxis
                       dataKey="label"
                       axisLine={false}
                       tickLine={false}
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 11.5,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
@@ -3801,19 +3825,19 @@ export function MonthlyRevenueChart({
                         formatCompactAxisCurrency(val, currencySymbol)
                       }
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 12,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
                     />
                     <Tooltip
-                      cursor={{ fill: 'rgba(242, 215, 238, 0.55)' }}
+                      cursor={{ fill: 'var(--chart-cursor, rgba(242, 215, 238, 0.55))' }}
                       content={<CategoryTooltip />}
                     />
                     {activeCategoryPoint ? (
                       <ReferenceLine
                         x={activeCategoryPoint.label}
-                        stroke="#69306D"
+                        stroke="var(--chart-ref, #69306D)"
                         strokeDasharray="2 2"
                         strokeOpacity={0.65}
                       />
@@ -3835,7 +3859,11 @@ export function MonthlyRevenueChart({
                             key={entry.categoryKey}
                             fill={getCategoryBarFill(entry, idx)}
                             stroke={
-                              isHovered ? '#0E103D' : isMuted ? '#69306D' : 'transparent'
+                              isHovered
+                                ? 'var(--chart-bar-hover-stroke, #0E103D)'
+                                : isMuted
+                                  ? 'var(--chart-bar-muted-stroke, #69306D)'
+                                  : 'transparent'
                             }
                             strokeWidth={isHovered ? 2 : isMuted ? 1.5 : 0}
                             fillOpacity={activeCategoryPoint && !isHovered ? 0.65 : 1}
@@ -3849,14 +3877,16 @@ export function MonthlyRevenueChart({
                         y={activeCategoryPoint.revenue}
                         r={6}
                         fill={
-                          activeCategoryPoint.annotation.kind === 'drop' ? '#0E103D' : '#69306D'
+                          activeCategoryPoint.annotation.kind === 'drop'
+                            ? 'var(--chart-bar-surge, #0E103D)'
+                            : 'var(--chart-bar-peak, #69306D)'
                         }
-                        stroke="#FAF1F9"
+                        stroke="var(--chart-dot-stroke, #FFFFFF)"
                         strokeWidth={2}
                         label={{
                           value: `${activeCategoryPoint.sharePct.toFixed(1)}% · ${activeCategoryPoint.formattedRevenue}`,
                           position: 'top',
-                          fill: '#0E103D',
+                          fill: 'var(--chart-dot-label, #0E103D)',
                           fontSize: 11.5,
                           fontWeight: 700,
                           fontFamily: 'JetBrains Mono, monospace',
@@ -3877,13 +3907,13 @@ export function MonthlyRevenueChart({
                     onMouseLeave={handleMouseLeave}
                     barGap={4}
                   >
-                    <CartesianGrid stroke="#D3BCC0" strokeDasharray="3 3" vertical={false} />
+                    <CartesianGrid stroke="var(--chart-grid, #D3BCC0)" strokeDasharray="3 3" vertical={false} />
                     <XAxis
                       dataKey="label"
                       axisLine={false}
                       tickLine={false}
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 11.5,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
@@ -3897,13 +3927,13 @@ export function MonthlyRevenueChart({
                         formatCompactAxisCurrency(val, currencySymbol)
                       }
                       tick={{
-                        fill: '#0E103D',
+                        fill: 'var(--chart-axis, #0E103D)',
                         fontSize: 12,
                         fontFamily: 'JetBrains Mono, monospace',
                       }}
                     />
                     <Tooltip
-                      cursor={{ fill: 'rgba(242, 215, 238, 0.55)' }}
+                      cursor={{ fill: 'var(--chart-cursor, rgba(242, 215, 238, 0.55))' }}
                       content={
                         <YearOverYearTooltip
                           currentYear={categoryYoYSummary.currentYear}
@@ -3914,7 +3944,7 @@ export function MonthlyRevenueChart({
                     {activeCategoryYoYPoint ? (
                       <ReferenceLine
                         x={activeCategoryYoYPoint.label}
-                        stroke="#69306D"
+                        stroke="var(--chart-ref, #69306D)"
                         strokeDasharray="2 2"
                         strokeOpacity={0.65}
                       />
@@ -3933,8 +3963,12 @@ export function MonthlyRevenueChart({
                         return (
                           <Cell
                             key={`cat-prev-${entry.categoryKey}`}
-                            fill="#D3BCC0"
-                            stroke={isHovered ? '#0E103D' : '#A5668B'}
+                            fill="var(--chart-bar-prior, #D3BCC0)"
+                            stroke={
+                              isHovered
+                                ? 'var(--chart-bar-hover-stroke, #0E103D)'
+                                : 'var(--chart-bar-prior-stroke, #A5668B)'
+                            }
                             strokeWidth={isHovered ? 1.8 : 1.2}
                             fillOpacity={activeCategoryYoYPoint && !isHovered ? 0.6 : 1}
                           />
@@ -3953,15 +3987,17 @@ export function MonthlyRevenueChart({
                         const isHovered =
                           activeCategoryYoYPoint?.categoryKey === entry.categoryKey;
                         const fill = entry.isPeak
-                          ? '#69306D'
+                          ? 'var(--chart-bar-peak, #69306D)'
                           : entry.annotation?.kind === 'surge'
-                            ? '#0E103D'
-                            : '#69306D';
+                            ? 'var(--chart-bar-surge, #0E103D)'
+                            : 'var(--chart-bar-peak, #69306D)';
                         return (
                           <Cell
                             key={`cat-cur-${entry.categoryKey}`}
                             fill={fill}
-                            stroke={isHovered ? '#0E103D' : 'transparent'}
+                            stroke={
+                              isHovered ? 'var(--chart-bar-hover-stroke, #0E103D)' : 'transparent'
+                            }
                             strokeWidth={isHovered ? 2 : 0}
                             fillOpacity={activeCategoryYoYPoint && !isHovered ? 0.65 : 1}
                           />
@@ -3978,10 +4014,10 @@ export function MonthlyRevenueChart({
                         r={6}
                         fill={
                           activeCategoryYoYPoint.annotation.kind === 'drop'
-                            ? '#0E103D'
-                            : '#69306D'
+                            ? 'var(--chart-bar-surge, #0E103D)'
+                            : 'var(--chart-bar-peak, #69306D)'
                         }
-                        stroke="#FAF1F9"
+                        stroke="var(--chart-dot-stroke, #FFFFFF)"
                         strokeWidth={2}
                         label={{
                           value:
@@ -3989,7 +4025,7 @@ export function MonthlyRevenueChart({
                               ? `${activeCategoryYoYPoint.annotation.shortLabel}: ${formatSignedPct(activeCategoryYoYPoint.yoyDeltaPct)}`
                               : `${activeCategoryYoYPoint.sharePct.toFixed(1)}% · ${activeCategoryYoYPoint.formattedCurrent}`,
                           position: 'top',
-                          fill: '#0E103D',
+                          fill: 'var(--chart-dot-label, #0E103D)',
                           fontSize: 11.5,
                           fontWeight: 700,
                           fontFamily: 'JetBrains Mono, monospace',
@@ -4007,14 +4043,20 @@ export function MonthlyRevenueChart({
               {showMonthlyYoYChart || showQuarterlyYoYChart || showCategoryYoYChart ? (
                 <div className="fs-chart-legend-items" data-testid="prior-year-legend">
                   <span className="fs-chart-legend-item">
-                    <span className="fs-chart-swatch" style={{ background: '#69306D' }} />
+                    <span
+                      className="fs-chart-swatch"
+                      style={{ background: 'var(--chart-bar-peak, #69306D)' }}
+                    />
                     <span>Current Year ({yoySummary.currentYear})</span>
                   </span>
                   {yoySummary.hasComparisonYear ? (
                     <span className="fs-chart-legend-item">
                       <span
                         className="fs-chart-swatch"
-                        style={{ background: '#D3BCC0', border: '1.5px solid #A5668B' }}
+                        style={{
+                          background: 'var(--chart-bar-prior, #D3BCC0)',
+                          border: '1.5px solid var(--chart-bar-prior-stroke, #A5668B)',
+                        }}
                       />
                       <span>Prior Year ({yoySummary.previousYear})</span>
                     </span>
@@ -4025,18 +4067,27 @@ export function MonthlyRevenueChart({
               {activeView === 'monthly' && !showMonthlyYoYChart ? (
                 <div className="fs-chart-legend-items">
                   <span className="fs-chart-legend-item">
-                    <span className="fs-chart-swatch" style={{ background: '#69306D' }} />
+                    <span
+                      className="fs-chart-swatch"
+                      style={{ background: 'var(--chart-bar-peak, #69306D)' }}
+                    />
                     <span>Peak month</span>
                   </span>
                   <span className="fs-chart-legend-item">
-                    <span className="fs-chart-swatch" style={{ background: '#A5668B' }} />
+                    <span
+                      className="fs-chart-swatch"
+                      style={{ background: 'var(--chart-bar-standard, #A5668B)' }}
+                    />
                     <span>Standard month</span>
                   </span>
                   {monthlySummary.anomalies.length > 0 ? (
                     <span className="fs-chart-legend-item">
                       <span
                         className="fs-chart-swatch"
-                        style={{ background: '#D3BCC0', border: '1.5px solid #69306D' }}
+                        style={{
+                          background: 'var(--chart-bar-muted, #D3BCC0)',
+                          border: '1.5px solid var(--chart-bar-muted-stroke, #69306D)',
+                        }}
                       />
                       <span>Anomaly ({monthlySummary.anomalies.length})</span>
                     </span>
@@ -4047,22 +4098,34 @@ export function MonthlyRevenueChart({
               {activeView === 'quarterly' && !showQuarterlyYoYChart ? (
                 <div className="fs-chart-legend-items">
                   <span className="fs-chart-legend-item">
-                    <span className="fs-chart-swatch" style={{ background: '#69306D' }} />
+                    <span
+                      className="fs-chart-swatch"
+                      style={{ background: 'var(--chart-bar-peak, #69306D)' }}
+                    />
                     <span>Peak quarter</span>
                   </span>
                   <span className="fs-chart-legend-item">
-                    <span className="fs-chart-swatch" style={{ background: '#0E103D' }} />
+                    <span
+                      className="fs-chart-swatch"
+                      style={{ background: 'var(--chart-bar-surge, #0E103D)' }}
+                    />
                     <span>QoQ acceleration</span>
                   </span>
                   <span className="fs-chart-legend-item">
-                    <span className="fs-chart-swatch" style={{ background: '#A5668B' }} />
+                    <span
+                      className="fs-chart-swatch"
+                      style={{ background: 'var(--chart-bar-standard, #A5668B)' }}
+                    />
                     <span>Standard quarter</span>
                   </span>
                   {quarterlySummary.anomalies.some((a) => a.annotation?.kind === 'drop') ? (
                     <span className="fs-chart-legend-item">
                       <span
                         className="fs-chart-swatch"
-                        style={{ background: '#D3BCC0', border: '1.5px solid #69306D' }}
+                        style={{
+                          background: 'var(--chart-bar-muted, #D3BCC0)',
+                          border: '1.5px solid var(--chart-bar-muted-stroke, #69306D)',
+                        }}
                       />
                       <span>Contraction / dip</span>
                     </span>
@@ -4073,20 +4136,29 @@ export function MonthlyRevenueChart({
               {activeView === 'category' && !showCategoryYoYChart ? (
                 <div className="fs-chart-legend-items">
                   <span className="fs-chart-legend-item">
-                    <span className="fs-chart-swatch" style={{ background: '#69306D' }} />
+                    <span
+                      className="fs-chart-swatch"
+                      style={{ background: 'var(--chart-bar-peak, #69306D)' }}
+                    />
                     <span>
                       Top {categorySummary.groupingBasis === 'stream' ? 'stream' : 'category'}
                     </span>
                   </span>
                   {categorySummary.points.length >= 2 ? (
                     <span className="fs-chart-legend-item">
-                      <span className="fs-chart-swatch" style={{ background: '#0E103D' }} />
+                      <span
+                        className="fs-chart-swatch"
+                        style={{ background: 'var(--chart-bar-surge, #0E103D)' }}
+                      />
                       <span>#2 contributor</span>
                     </span>
                   ) : null}
                   {categorySummary.points.length >= 3 ? (
                     <span className="fs-chart-legend-item">
-                      <span className="fs-chart-swatch" style={{ background: '#A5668B' }} />
+                      <span
+                        className="fs-chart-swatch"
+                        style={{ background: 'var(--chart-bar-standard, #A5668B)' }}
+                      />
                       <span>Additional contributors</span>
                     </span>
                   ) : null}

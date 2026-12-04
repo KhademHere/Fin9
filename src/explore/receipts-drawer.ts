@@ -88,7 +88,7 @@ export class ReceiptsDrawer {
     this.backdropEl.id = 'receipts-backdrop';
     this.backdropEl.dataset.testid = 'receipts-backdrop';
     this.backdropEl.style.cssText =
-      'position:fixed;inset:0;background:rgba(14,16,61,0.58);z-index:80;visibility:hidden;opacity:0;display:flex;justify-content:flex-end;';
+      'position:fixed;inset:0;background:rgba(14,16,61,0.58);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:80;visibility:hidden;opacity:0;display:flex;justify-content:flex-end;';
 
     this.drawerEl = document.createElement('aside');
     this.drawerEl.id = 'receipts-drawer';
@@ -96,7 +96,7 @@ export class ReceiptsDrawer {
     this.drawerEl.setAttribute('role', 'dialog');
     this.drawerEl.setAttribute('aria-label', 'Traceable Receipts');
     this.drawerEl.style.cssText =
-      'width:min(540px, 100vw);height:100%;background:#F2D7EE;color:#0E103D;border-left:1.5px solid #A5668B;display:flex;flex-direction:column;transform:translateX(100%);font-family:"Plus Jakarta Sans","Inter Tight",system-ui,sans-serif;box-shadow:-16px 0 40px rgba(14,16,61,0.28);';
+      'width:min(540px, 100vw);height:100%;background:var(--bg-surface, #FFFFFF);color:var(--text-primary, #0E103D);border-left:1px solid var(--border-subtle, #D3BCC0);display:flex;flex-direction:column;transform:translateX(100%);font-family:var(--font-display, "Plus Jakarta Sans", system-ui, sans-serif);box-shadow:var(--shadow-drawer, -16px 0 40px rgba(14,16,61,0.28));';
 
     this.backdropEl.appendChild(this.drawerEl);
     parentContainer.appendChild(this.backdropEl);
@@ -169,26 +169,26 @@ export class ReceiptsDrawer {
         : `+${this.currencySymbol}${inAmount}`;
 
     this.drawerEl.innerHTML = `
-      <div style="padding:24px 24px 20px;border-bottom:1.5px solid #D3BCC0;background:#FAF1F9;color:#0E103D">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:0.06em;text-transform:uppercase;color:#69306D;font-weight:600">
+      <div style="padding:24px 24px 20px;border-bottom:1px solid var(--border-subtle, #D3BCC0);background:var(--bg-surface, #FFFFFF);color:var(--text-primary, #0E103D)">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono, 'JetBrains Mono', monospace);font-size:11.5px;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-secondary, #433E5E);font-weight:600">
           <span>Ledger entries · traceable records</span>
-          <button type="button" data-action="close-receipts" data-testid="close-receipts-btn" style="font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:600;min-height:40px;padding:8px 14px;border-radius:8px;border:1.5px solid #A5668B;background:#F2D7EE;color:#0E103D;cursor:pointer;">Close</button>
+          <button type="button" data-action="close-receipts" data-testid="close-receipts-btn" class="fs-btn fs-btn-secondary" style="font-size:13px;min-height:40px;padding:8px 14px;">Close</button>
         </div>
-        <h2 style="font-size:24px;font-weight:700;letter-spacing:-0.02em;line-height:1.25;margin-top:12px;color:#0E103D">${this.escapeHtml(this.currentTitle)}</h2>
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;font-family:'JetBrains Mono',monospace;font-size:13px;color:#69306D">
-          <span><b style="color:#0E103D">${summary.count}</b> transaction${summary.count === 1 ? '' : 's'}</span>
-          <span style="font-size:22px;font-weight:700;color:#69306D;font-variant-numeric:tabular-nums">${this.escapeHtml(primaryTotalStr)}</span>
+        <h2 style="font-size:24px;font-weight:700;letter-spacing:-0.02em;line-height:1.25;margin-top:12px;color:var(--text-primary, #0E103D)">${this.escapeHtml(this.currentTitle)}</h2>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;font-family:var(--font-mono, 'JetBrains Mono', monospace);font-size:13px;color:var(--text-secondary, #433E5E)">
+          <span><b style="color:var(--text-primary, #0E103D)">${summary.count}</b> transaction${summary.count === 1 ? '' : 's'}</span>
+          <span style="font-size:22px;font-weight:700;color:var(--text-accent, #69306D);font-variant-numeric:tabular-nums">${this.escapeHtml(primaryTotalStr)}</span>
         </div>
       </div>
-      <div style="padding:16px 24px;border-bottom:1px solid #D3BCC0;display:flex;flex-direction:column;gap:8px;background:#F2D7EE">
-        <label for="receipts-search" style="font-size:12.5px;font-weight:700;color:#0E103D">Filter and sort receipts</label>
+      <div style="padding:16px 24px;border-bottom:1px solid var(--border-subtle, #D3BCC0);display:flex;flex-direction:column;gap:8px;background:var(--bg-surface-subtle, #F5EEF5)">
+        <label for="receipts-search" style="font-size:12.5px;font-weight:700;color:var(--text-primary, #0E103D)">Filter and sort receipts</label>
         <div style="display:flex;gap:10px;align-items:center">
-          <input type="search" id="receipts-search" placeholder="Search merchant, category, date, ID…" value="${this.escapeHtml(this.searchQuery)}" style="flex:1;min-height:42px;padding:8px 14px;border-radius:8px;border:1.5px solid #A5668B;background:#FFFFFF;font-family:'JetBrains Mono',monospace;font-size:12.5px;color:#0E103D;" />
-          <button type="button" data-sort="amount" aria-pressed="${this.sortMode === 'amount' ? 'true' : 'false'}" style="font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:600;min-height:42px;padding:8px 14px;border-radius:8px;border:1.5px solid ${this.sortMode === 'amount' ? '#69306D' : '#A5668B'};background:${this.sortMode === 'amount' ? '#69306D' : '#FAF1F9'};color:${this.sortMode === 'amount' ? '#F2D7EE' : '#0E103D'};cursor:pointer;white-space:nowrap;">Amount ↓</button>
-          <button type="button" data-sort="date" aria-pressed="${this.sortMode === 'date' ? 'true' : 'false'}" style="font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:600;min-height:42px;padding:8px 14px;border-radius:8px;border:1.5px solid ${this.sortMode === 'date' ? '#69306D' : '#A5668B'};background:${this.sortMode === 'date' ? '#69306D' : '#FAF1F9'};color:${this.sortMode === 'date' ? '#F2D7EE' : '#0E103D'};cursor:pointer;white-space:nowrap;">Date ↓</button>
+          <input type="search" id="receipts-search" class="fs-input" placeholder="Search merchant, category, date, ID…" value="${this.escapeHtml(this.searchQuery)}" style="flex:1;min-height:42px;padding:8px 14px;font-family:var(--font-mono, 'JetBrains Mono', monospace);font-size:12.5px;" />
+          <button type="button" data-sort="amount" aria-pressed="${this.sortMode === 'amount' ? 'true' : 'false'}" class="fs-btn ${this.sortMode === 'amount' ? 'fs-btn-primary' : 'fs-btn-secondary'}" style="font-size:13px;min-height:42px;padding:8px 14px;">Amount ↓</button>
+          <button type="button" data-sort="date" aria-pressed="${this.sortMode === 'date' ? 'true' : 'false'}" class="fs-btn ${this.sortMode === 'date' ? 'fs-btn-primary' : 'fs-btn-secondary'}" style="font-size:13px;min-height:42px;padding:8px 14px;">Date ↓</button>
         </div>
       </div>
-      <div id="receipts-list" data-testid="receipts-list" style="flex:1;overflow-y:auto;padding:8px 24px 28px;background:#FAF1F9"></div>
+      <div id="receipts-list" data-testid="receipts-list" style="flex:1;overflow-y:auto;padding:8px 24px 28px;background:var(--bg-surface, #FFFFFF)"></div>
     `;
 
     const closeBtn = this.drawerEl.querySelector('[data-action="close-receipts"]');
@@ -235,7 +235,7 @@ export class ReceiptsDrawer {
     });
 
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div style="padding:36px 0;font-size:14px;color:#69306D;font-weight:500;text-align:center">No matching transactions found.</div>`;
+      listEl.innerHTML = `<div style="padding:36px 0;font-size:14px;color:var(--text-secondary, #433E5E);font-weight:500;text-align:center">No matching transactions found.</div>`;
       return;
     }
 
@@ -246,22 +246,22 @@ export class ReceiptsDrawer {
         const prefix = t.direction === 'in' ? '+' : '';
         const catDisplay = t.category_label ?? t.category;
         return `
-          <div class="receipt-item" data-txn-id="${this.escapeHtml(t.id)}" style="display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #D3BCC0;font-family:'JetBrains Mono',monospace;font-size:13px;">
-            <span style="width:11px;height:11px;border-radius:3px;border:1px solid #69306D;background:${swatch};flex:none"></span>
+          <div class="receipt-item" data-txn-id="${this.escapeHtml(t.id)}" style="display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--border-subtle, #D3BCC0);font-family:var(--font-mono, 'JetBrains Mono', monospace);font-size:13px;">
+            <span style="width:11px;height:11px;border-radius:3px;border:1px solid var(--border-strong, #A5668B);background:${swatch};flex:none"></span>
             <div style="flex:1;min-width:0">
               <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap">
-                <strong style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:14px;color:#0E103D;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${this.escapeHtml(t.merchant)}</strong>
-                <span style="font-size:11.5px;color:#69306D;font-weight:600">${this.escapeHtml(catDisplay)}</span>
-                ${t.is_refund ? '<span style="font-size:10.5px;color:#69306D;font-weight:700">· REFUND</span>' : ''}
-                ${t.direction === 'in' ? '<span style="font-size:10.5px;color:#69306D;font-weight:700">· INFLOW</span>' : ''}
+                <strong style="font-family:var(--font-display, 'Plus Jakarta Sans', sans-serif);font-weight:700;font-size:14px;color:var(--text-primary, #0E103D);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${this.escapeHtml(t.merchant)}</strong>
+                <span style="font-size:11.5px;color:var(--text-secondary, #433E5E);font-weight:600">${this.escapeHtml(catDisplay)}</span>
+                ${t.is_refund ? '<span style="font-size:10.5px;color:var(--text-accent, #69306D);font-weight:700">· REFUND</span>' : ''}
+                ${t.direction === 'in' ? '<span style="font-size:10.5px;color:var(--text-accent, #69306D);font-weight:700">· INFLOW</span>' : ''}
               </div>
-              <div style="font-size:11.5px;color:#69306D;margin-top:4px;display:flex;gap:10px">
+              <div style="font-size:11.5px;color:var(--text-secondary, #433E5E);margin-top:4px;display:flex;gap:10px">
                 <span>${this.escapeHtml(t.date)}</span>
                 <span>·</span>
                 <span>${this.escapeHtml(t.id)}</span>
               </div>
             </div>
-            <div style="font-weight:700;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;color:${t.direction === 'in' ? '#69306D' : '#0E103D'}">${prefix}${this.escapeHtml(this.currencySymbol)}${amtFormatted}</div>
+            <div style="font-weight:700;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;color:${t.direction === 'in' ? 'var(--text-accent, #69306D)' : 'var(--text-primary, #0E103D)'}">${prefix}${this.escapeHtml(this.currencySymbol)}${amtFormatted}</div>
           </div>
         `;
       })

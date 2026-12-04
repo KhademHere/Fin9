@@ -18,6 +18,13 @@ import { formatMoneyMinor } from '../../contracts/index.js';
 import { answerQuestionDeterministically } from '../ask/index.js';
 import { createCoreChapterModule } from '../chapters/core/index.js';
 import type { ExtendedChapterContext } from '../chapters/core/pour-chapter.js';
+import {
+  getActiveTheme,
+  initTheme,
+  subscribeTheme,
+  toggleTheme,
+  type ThemeMode,
+} from '../design/theme.js';
 import { ExploreOverlay } from '../explore/explore-overlay.js';
 import { ReceiptsDrawer } from '../explore/receipts-drawer.js';
 import { ShareExporter, type ShareCardSize } from '../explore/share-exporter.js';
@@ -166,6 +173,7 @@ export class StoryPlayer {
   private tickerBound: (() => void) | null = null;
   private resizeBound: (() => void) | null = null;
   private keydownBound: ((e: KeyboardEvent) => void) | null = null;
+  private unsubscribeTheme: (() => void) | null = null;
 
   constructor(rootEl: HTMLElement, data: StoryPlayerData) {
     this.rootEl = rootEl;
@@ -198,6 +206,7 @@ export class StoryPlayer {
       },
     });
 
+    initTheme();
     this.injectStyles();
     this.buildShellDom();
 
@@ -270,179 +279,141 @@ export class StoryPlayer {
 
   private injectStyles(): void {
     if (document.getElementById('sam-2025-player-styles')) return;
+    // Skip redundant inline injection when Vite's main styles.css is already loaded
+    const hasDesignSheet = Array.from(document.styleSheets).some((sheet) => {
+      try {
+        return Array.from(sheet.cssRules).some(
+          (r) => r.cssText.includes('--bg-canvas') && r.cssText.includes('[data-theme="dark"]')
+        );
+      } catch {
+        return false;
+      }
+    });
+    if (hasDesignSheet) return;
+
     const style = document.createElement('style');
     style.id = 'sam-2025-player-styles';
     style.textContent = `
-      :root {
+      :root, [data-theme="light"] {
         --brand-lavender: #F2D7EE;
         --brand-rose: #D3BCC0;
         --brand-mauve: #A5668B;
         --brand-plum: #69306D;
         --brand-indigo: #0E103D;
-        --surface-canvas: #F2D7EE;
-        --surface-elevated: #FAF1F9;
-        --surface-subtle: #E9CBE4;
-        --border-hairline: #D3BCC0;
+        --bg-canvas: #FAF6FA;
+        --bg-surface: #FFFFFF;
+        --bg-surface-highlight: #F2D7EE;
+        --bg-surface-subtle: #F5EEF5;
+        --bg-glass: rgba(255, 255, 255, 0.82);
+        --glass-blur: 14px;
+        --border-subtle: #D3BCC0;
         --border-strong: #A5668B;
-        --cta-primary-bg: #69306D;
-        --cta-primary-hover: #552459;
-        --cta-primary-active: #431A47;
-        --cta-primary-fg: #F2D7EE;
+        --text-primary: #0E103D;
+        --text-secondary: #433E5E;
+        --text-accent: #69306D;
+        --accent-primary: #69306D;
+        --accent-primary-border: #69306D;
+        --accent-primary-fg: #FFFFFF;
+        --accent-primary-hover: #A5668B;
+        --accent-primary-hover-border: #A5668B;
+        --accent-primary-hover-fg: #FFFFFF;
+        --accent-primary-active: #552459;
+        --accent-secondary: #A5668B;
+        --ghost-hover-bg: rgba(165, 102, 139, 0.14);
+        --nav-active-bg: rgba(242, 215, 238, 0.65);
+        --focus-outline: #69306D;
+        --focus-shadow: 0 0 0 4px rgba(105, 48, 109, 0.18);
+        --input-bg: #FFFFFF;
+        --input-placeholder: #433E5E;
+        --shadow-card: 0 4px 20px rgba(14, 16, 61, 0.06), 0 1px 3px rgba(14, 16, 61, 0.04);
+        --shadow-popover: 0 14px 36px rgba(14, 16, 61, 0.14);
+        --status-success-bg: #EDF5F0;
+        --status-success-border: #5A8A72;
+        --status-success-fg: #1F4736;
+        --status-error-bg: #F8EAEF;
+        --status-error-border: #9E4A66;
+        --status-error-fg: #5E1D34;
+        --surface-canvas: var(--bg-canvas);
+        --surface-elevated: var(--bg-surface);
+        --surface-subtle: var(--bg-surface-subtle);
+        --border-hairline: var(--border-subtle);
+        --cta-primary-bg: var(--accent-primary);
+        --cta-primary-hover: var(--accent-primary-hover);
+        --cta-primary-active: var(--accent-primary-active);
+        --cta-primary-fg: var(--accent-primary-fg);
         --stage-canvas: #0E103D;
-        --stage-surface: #181A4E;
-        --stage-elevated: #23265F;
-        --stage-border: #353872;
+        --stage-surface: #16184D;
+        --stage-elevated: #212462;
+        --stage-border: rgba(211, 188, 192, 0.24);
         --ink: #0E103D;
         --bone: #F2D7EE;
         --paper: #D3BCC0;
-        --c1: #F2D7EE;
-        --c2: #D3BCC0;
-        --c3: #E6C9DC;
-        --c4: #D8A8C5;
-        --c5: #DFBCD4;
-        --c6: #CF99B9;
-        --lav: #EBD0E7;
-        --mint: #DFC7CB;
-        --blue: #C588AC;
-        --ghost: #181A4E;
+        --ghost: #16184D;
+      }
+      [data-theme="dark"] {
+        --bg-canvas: #0E103D;
+        --bg-surface: #16184D;
+        --bg-surface-highlight: #211D59;
+        --bg-surface-subtle: #1C1F58;
+        --bg-glass: rgba(14, 16, 61, 0.78);
+        --glass-blur: 16px;
+        --border-subtle: rgba(211, 188, 192, 0.18);
+        --border-strong: rgba(165, 102, 139, 0.62);
+        --text-primary: #F2D7EE;
+        --text-secondary: #D3BCC0;
+        --text-accent: #F2D7EE;
+        --accent-primary: #69306D;
+        --accent-primary-border: #A5668B;
+        --accent-primary-fg: #F2D7EE;
+        --accent-primary-hover: #A5668B;
+        --accent-primary-hover-border: #F2D7EE;
+        --accent-primary-hover-fg: #FFFFFF;
+        --accent-primary-active: #552459;
+        --accent-secondary: #A5668B;
+        --ghost-hover-bg: rgba(165, 102, 139, 0.14);
+        --nav-active-bg: rgba(165, 102, 139, 0.22);
+        --focus-outline: #F2D7EE;
+        --focus-shadow: 0 0 0 4px rgba(242, 215, 238, 0.22);
+        --input-bg: #111343;
+        --input-placeholder: #D3BCC0;
+        --shadow-card: 0 8px 28px rgba(4, 5, 24, 0.44), 0 1px 2px rgba(4, 5, 24, 0.32);
+        --shadow-popover: 0 18px 44px rgba(3, 4, 20, 0.62);
+        --status-success-bg: rgba(74, 132, 104, 0.2);
+        --status-success-border: rgba(134, 196, 166, 0.46);
+        --status-success-fg: #D6EFE2;
+        --status-error-bg: rgba(168, 78, 110, 0.24);
+        --status-error-border: rgba(219, 132, 162, 0.52);
+        --status-error-fg: #F7D7E2;
       }
       * { box-sizing: border-box; margin: 0; padding: 0; }
-      html, body { background: var(--surface-canvas); color: var(--brand-indigo); overflow: hidden; width: 100vw; height: 100vh; font-family: 'Plus Jakarta Sans', 'Inter Tight', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
-      #app { width: 100vw; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: var(--surface-canvas); }
+      html, body { background: var(--bg-canvas); color: var(--text-primary); overflow: hidden; width: 100vw; height: 100vh; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+      #app { width: 100vw; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-canvas); color: var(--text-primary); }
       button, input { font: inherit; color: inherit; background: none; border: 0; }
       button { cursor: pointer; }
-      button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible, [role="button"]:focus-visible { outline: 2.5px solid var(--brand-mauve); outline-offset: 2px; box-shadow: 0 0 0 4px rgba(14, 16, 61, 0.16); }
+      button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible, [role="button"]:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; box-shadow: var(--focus-shadow); }
       .mono, .lab { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
       .lab { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; line-height: 1.45; }
-
-      /* 3-Zone Top Bar */
-      #bar { position: relative; z-index: 40; width: 100%; background: var(--surface-elevated); color: var(--brand-indigo); border-bottom: 1px solid var(--border-hairline); flex-shrink: 0; }
-      .fs-topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 0 24px; min-height: 64px; }
-      .fs-brand { display: inline-flex; align-items: center; gap: 12px; min-width: 0; white-space: nowrap; }
-      .fs-brand-mark { width: 34px; height: 34px; border-radius: 8px; background: var(--brand-plum); color: var(--brand-lavender); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-      #bar-brand-title { font-weight: 700; font-size: 16px; color: var(--brand-indigo); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .fs-nav-tabs { display: flex; align-items: center; justify-content: center; gap: 4px; }
-      .fs-nav-tab { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px; font-size: 14px; font-weight: 500; color: var(--brand-indigo); border-radius: 8px; white-space: nowrap; flex-shrink: 0; transition: color 0.16s ease, background-color 0.16s ease; }
-      .fs-nav-tab:hover { background: var(--brand-lavender); color: var(--brand-indigo); }
-      .fs-nav-tab.is-active, .fs-nav-tab[aria-current="page"] { color: var(--brand-plum); font-weight: 700; background: rgba(242, 215, 238, 0.72); }
-      .fs-nav-tab.is-active::after, .fs-nav-tab[aria-current="page"]::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -10px; height: 3px; background: var(--brand-plum); border-radius: 3px 3px 0 0; }
-      .fs-nav-tab svg { color: var(--brand-mauve); flex-shrink: 0; }
-      .fs-nav-tab.is-active svg, .fs-nav-tab[aria-current="page"] svg { color: var(--brand-plum); }
-      .fs-topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
-      .fs-more-menu { position: relative; }
-      .fs-more-summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1.5px solid var(--border-hairline); background: var(--surface-elevated); color: var(--brand-indigo); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 0.16s ease, border-color 0.16s ease; }
-      .fs-more-summary::-webkit-details-marker { display: none; }
-      .fs-more-summary:hover { background: var(--brand-lavender); border-color: var(--brand-mauve); }
-      .fs-more-popover { position: absolute; right: 0; top: calc(100% + 8px); min-width: 280px; padding: 16px; background: var(--surface-elevated); border: 1.5px solid var(--border-hairline); border-radius: 12px; box-shadow: 0 14px 32px rgba(14, 16, 61, 0.16); display: flex; flex-direction: column; gap: 12px; z-index: 90; }
-      .fs-more-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-
-      /* 4-Tier Accessible Buttons */
-      .btn, .fs-btn { font-family: 'Plus Jakarta Sans', 'Inter Tight', sans-serif; font-size: 14px; font-weight: 600; line-height: 1.2; min-height: 40px; padding: 8px 16px; border-radius: 8px; border: 1.5px solid var(--border-strong); background: var(--surface-elevated); color: var(--brand-indigo); display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; flex-shrink: 0; transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.1s ease; }
-      .btn:hover, .fs-btn:hover { background: var(--brand-lavender); border-color: var(--brand-plum); }
-      .btn:active, .fs-btn:active { transform: translateY(1px); }
-      .btn:disabled, .fs-btn:disabled { opacity: 0.48; cursor: not-allowed; transform: none; }
-      .btn.primary, .fs-btn-primary { background: var(--cta-primary-bg); border-color: var(--cta-primary-bg); color: var(--cta-primary-fg); font-weight: 600; }
-      .btn.primary:hover, .fs-btn-primary:hover { background: var(--cta-primary-hover); border-color: var(--cta-primary-hover); color: var(--cta-primary-fg); }
-      .fs-btn-secondary { background: var(--surface-subtle); border-color: var(--border-strong); color: var(--brand-indigo); }
-      .fs-btn-secondary:hover { background: var(--brand-rose); border-color: var(--brand-plum); }
-      .fs-btn-ghost { background: transparent; border-color: transparent; color: var(--brand-plum); }
-      .fs-btn-ghost:hover { background: var(--brand-lavender); border-color: var(--border-hairline); color: var(--brand-indigo); }
-      .fs-btn-destructive { background: transparent; border-color: var(--border-hairline); color: var(--brand-plum); }
-      .fs-btn-destructive:hover { background: var(--brand-rose); border-color: var(--brand-plum); color: var(--brand-indigo); }
-
-      /* Accessible File Upload Component */
-      .fs-upload-box { display: flex; flex-direction: column; gap: 14px; }
-      .fs-field-label { display: block; font-size: 14px; font-weight: 700; color: var(--brand-indigo); margin-bottom: 4px; }
-      .fs-field-hint { font-size: 13px; color: var(--brand-plum); line-height: 1.45; }
-      .fs-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 26px 24px; border: 2px dashed var(--brand-mauve); border-radius: 12px; background: var(--surface-elevated); color: var(--brand-indigo); text-align: center; cursor: pointer; transition: border-color 0.16s ease, background-color 0.16s ease; }
-      .fs-dropzone:hover { border-color: var(--brand-plum); background: var(--brand-lavender); }
-      .fs-dropzone.is-dragover { border-color: var(--brand-plum); border-style: solid; background: var(--surface-subtle); }
-      .fs-dropzone.is-staged { border-style: solid; border-color: var(--brand-plum); background: var(--surface-elevated); padding: 18px 22px; }
-      .fs-dropzone-icon { width: 42px; height: 42px; border-radius: 10px; background: var(--brand-lavender); color: var(--brand-plum); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 2px; }
-      .fs-dropzone-title { font-size: 17px; font-weight: 700; color: var(--brand-indigo); line-height: 1.35; }
-      .fs-dropzone-sub { font-size: 13.5px; color: var(--brand-plum); line-height: 1.45; }
-      .fs-file-staged-list { border: 1.5px solid var(--border-strong); border-radius: 10px; background: var(--surface-elevated); overflow: hidden; }
-      .fs-file-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-bottom: 1px solid var(--border-hairline); }
-      .fs-file-row-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
-      .fs-file-icon { color: var(--brand-plum); flex-shrink: 0; }
-      .fs-file-row-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-      .fs-file-name { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; font-weight: 700; color: var(--brand-indigo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .fs-file-meta { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--brand-plum); font-variant-numeric: tabular-nums; }
-      .fs-file-ready-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--brand-plum); white-space: nowrap; flex-shrink: 0; }
-      .fs-file-actions { display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: var(--brand-lavender); flex-wrap: wrap; }
-      .fs-file-actions .fs-btn-destructive { margin-left: auto; }
-      .fs-alert { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px; border-radius: 8px; border: 1.5px solid var(--brand-plum); background: var(--brand-rose); color: var(--brand-indigo); font-size: 13.5px; font-weight: 500; line-height: 1.45; }
-      .fs-alert svg { flex-shrink: 0; margin-top: 2px; color: var(--brand-plum); }
-
-      #chnav { display: none; border: 1px solid var(--border-hairline); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
-      body.show-dev-bar #chnav { display: flex; }
-      #chnav button { font-family: 'JetBrains Mono', monospace; font-size: 11px; min-height: 36px; padding: 5px 8px; color: var(--brand-indigo); background: var(--surface-elevated); }
-      #chnav button + button { border-left: 1px solid var(--border-hairline); }
-      #chnav button[aria-current="true"] { background: var(--brand-plum); color: var(--brand-lavender); }
-      .tog { font-size: 13px; font-weight: 500; color: var(--brand-indigo); display: flex; gap: 8px; align-items: center; min-height: 40px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
-      .tog input { width: 18px; height: 18px; accent-color: var(--brand-plum); }
-
-      #stage-viewport { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--surface-canvas); }
-      #stagewrap { position: relative; margin: 0 auto; width: calc(1920px * var(--s, 0.5)); height: calc(1080px * var(--s, 0.5)); flex-shrink: 0; }
-      #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(var(--s, 0.5)); transform-origin: 0 0; background: var(--stage-canvas); color: var(--brand-lavender); overflow: hidden; contain: strict; user-select: none; -webkit-user-select: none; }
-      .layer { position: absolute; inset: 0; }
-      #cv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
-      .ch { position: absolute; inset: 0; }
-      .ia { pointer-events: auto; }
-      .ch-header-stack { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; z-index: 6; pointer-events: none; }
-      .ch-header-stack > .lab, .ch-header-stack > .tx, .ch-header-stack > [data-testid='chapter-headline'], .ch-header-stack > [data-testid='chapter-body'] { position: relative !important; top: auto !important; left: auto !important; right: auto !important; margin: 0; pointer-events: auto; }
-      .blk { position: absolute; overflow: hidden; border-radius: 10px; }
-      .blk > .lab { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
-      .blk:has(> .rc) > .lab:first-child:not([style*='right']):not([style*='display:flex']):not([style*='display: flex']), .blk:has(> .receipt-trigger) > .lab:first-child:not([style*='right']):not([style*='display:flex']):not([style*='display: flex']) { max-width: calc(100% - 132px); }
-      .blk > .lab[style*='display:flex'], .blk > .lab[style*='display: flex'] { max-width: none; gap: 8px; }
-      .blk > .lab > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .blk > .lab > button { flex-shrink: 0; white-space: nowrap; }
-      .blk[data-ax="b"] { transform-origin: 50% 100%; }
-      .blk[data-ax="t"] { transform-origin: 50% 0%; }
-      .blk[data-ax="l"] { transform-origin: 0% 50%; }
-      .blk[data-ax="r"] { transform-origin: 100% 50%; }
-      .num { font-weight: 600; letter-spacing: -0.04em; line-height: 1; white-space: nowrap; display: flex; align-items: flex-start; font-feature-settings: 'tnum'; font-variant-numeric: tabular-nums; }
-      .num sup { font-family: 'JetBrains Mono', monospace; font-size: clamp(11px, 0.12em, 26px); font-weight: 600; letter-spacing: 0.06em; line-height: 1; margin: 0.34em 0.16em 0 0; }
-      .num sup.aft { margin: 0.34em 0 0 0.14em; }
-      .odo { display: inline-flex; }
-      .odo .dg { display: inline-block; height: 1em; overflow: hidden; }
-      .odo .st { display: block; will-change: transform; }
-      .odo .st i { display: block; height: 1em; line-height: 1em; font-style: normal; text-align: center; }
-      .odo .sp { display: inline-block; height: 1em; line-height: 1em; }
-      .split .ln { display: block; white-space: normal; overflow: visible; }
-      .split .w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.04em 0.03em 0.16em; margin: -0.04em -0.03em -0.16em; }
-      .split .l { display: inline-block; will-change: transform; }
-      .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px; border: 1.5px solid var(--stage-border); border-radius: 8px; background: var(--stage-surface); font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13.5px; font-weight: 600; color: var(--brand-lavender); transition: border-color 0.15s ease, background-color 0.15s ease; }
-      .chip:hover { border-color: var(--brand-mauve); background: var(--stage-elevated); }
-      .chip i { width: 10px; height: 10px; display: block; border-radius: 3px; }
-      .chip[aria-pressed="true"] { background: var(--brand-plum); border-color: var(--brand-lavender); color: var(--brand-lavender); }
-      #prog { position: absolute; left: 0; top: 0; right: 0; height: 5px; display: flex; gap: 4px; pointer-events: auto; }
-      #prog button { flex: 1; background: var(--stage-elevated); position: relative; overflow: hidden; height: 5px; border: 0; padding: 0; cursor: pointer; }
-      #prog button i { position: absolute; inset: 0; background: var(--brand-lavender); transform-origin: 0 50%; transform: scaleX(0); }
-      #beatdot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--brand-mauve); margin-right: 6px; }
-      #stage-hud-nav { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: rgba(24, 26, 78, 0.96); border: 1.5px solid var(--brand-mauve); border-radius: 10px; color: var(--brand-lavender); pointer-events: auto; z-index: 55; box-shadow: 0 12px 28px rgba(14, 16, 61, 0.55); }
-      #stage-hud-nav button { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; font-weight: 600; min-height: 40px; padding: 8px 14px; border-radius: 7px; color: var(--brand-lavender); transition: background-color 0.15s, color 0.15s; white-space: nowrap; }
-      #stage-hud-nav button:hover { background: var(--stage-elevated); color: var(--brand-lavender); }
-      #stage-hud-nav button.hud-primary { background: var(--brand-plum); color: var(--brand-lavender); font-weight: 700; }
-      #stage-hud-nav button.hud-primary:hover { background: var(--cta-primary-hover); }
-      body.film { padding: 0; background: var(--stage-canvas); overflow: hidden; }
-      body.film #bar { display: none; }
-      body.film #stage-hud-nav { display: none !important; }
-      body.film #stagewrap { margin: 0; }
-      #stagewrap.native-phone { width: calc(390px * var(--s, 0.85)); height: calc(844px * var(--s, 0.85)); }
-      #stage.native-phone { width: 390px; height: 844px; }
-      #stage.native-phone #chrome > .lab { display: none; }
-      #stage.native-phone #stage-hud-nav { bottom: 10px; transform: translateX(-50%) scale(0.76); }
-      @media (max-width: 767px) {
-        #app { flex-direction: column-reverse; }
-        #bar { border-bottom: 0; border-top: 1px solid var(--border-hairline); max-height: 15vh; }
-        .fs-topbar { grid-template-columns: 1fr auto; padding: 6px 12px; min-height: 58px; gap: 8px; }
-        .fs-brand, .fs-more-menu { display: none; }
-        .fs-nav-tab { min-height: 44px; padding: 0 10px; font-size: 12.5px; }
-        .btn, .fs-btn { min-height: 44px; }
-      }
     `;
     document.head.appendChild(style);
+  }
+
+  private renderThemeToggleContent(theme: ThemeMode): string {
+    const isDark = theme === 'dark';
+    const iconSvg = isDark
+      ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg>`
+      : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>`;
+    return `<span class="fs-theme-toggle-icon" aria-hidden="true">${iconSvg}</span><span class="fs-theme-toggle-label">${isDark ? 'Light' : 'Dark'}</span>`;
+  }
+
+  private syncThemeToggleButton(theme: ThemeMode): void {
+    const btn = this.rootEl.querySelector<HTMLButtonElement>('#nav-theme-toggle-btn');
+    if (!btn) return;
+    const isDark = theme === 'dark';
+    const nextLabel = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+    btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    btn.setAttribute('aria-label', nextLabel);
+    btn.title = nextLabel;
+    btn.innerHTML = this.renderThemeToggleContent(theme);
   }
 
   private buildShellDom(): void {
@@ -556,6 +527,15 @@ export class StoryPlayer {
           </nav>
 
           <div class="fs-topbar-right">
+            <button
+              type="button"
+              class="fs-theme-toggle"
+              id="nav-theme-toggle-btn"
+              data-testid="theme-toggle-btn"
+              aria-pressed="${getActiveTheme() === 'dark' ? 'true' : 'false'}"
+              aria-label="${getActiveTheme() === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}"
+              title="${getActiveTheme() === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}"
+            >${this.renderThemeToggleContent(getActiveTheme())}</button>
             <details class="fs-more-menu">
               <summary class="fs-more-summary" aria-label="Playback and accessibility controls">
                 <span>Controls</span>
@@ -573,7 +553,7 @@ export class StoryPlayer {
                   <button type="button" class="fs-btn fs-btn-secondary" id="nav-share-btn" data-testid="nav-share-btn">Share PNG</button>
                 </div>
                 <nav id="chnav" aria-label="Chapters">${chButtonsHtml}</nav>
-                <label class="tog" style="padding-top:8px;border-top:1px solid #D3BCC0;">
+                <label class="tog" style="padding-top:8px;border-top:1px solid var(--border-subtle, #D3BCC0);">
                   <input type="checkbox" id="rmtog" data-testid="reduced-motion-toggle" ${this.timeline.isReducedMotion() ? 'checked' : ''} />
                   <span>Reduced motion</span>
                 </label>
@@ -618,40 +598,40 @@ export class StoryPlayer {
               </div>
             </div>
 
-            <!-- Light Pale Lavender Landing & Data Workspace Screen -->
-            <div id="start-screen" data-testid="start-screen" style="position:absolute;inset:0;background:#F2D7EE;color:#0E103D;z-index:60;display:flex;flex-direction:column;justify-content:space-between;padding:48px 80px;overflow:hidden;">
+            <!-- Semantic Light & Dark Landing / Data Workspace Screen -->
+            <div id="start-screen" data-testid="start-screen" class="fs-start-screen">
               <div id="start-bg-grid" data-testid="start-bg-grid" style="position:absolute;inset:0;pointer-events:none;z-index:0;">${startBgTilesHtml}</div>
 
-              <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding-bottom:18px;border-bottom:1.5px solid #D3BCC0;">
-                <span class="lab" id="start-top-left-label" style="color:#0E103D;font-size:13px;">${isB2BOrInteractive ? 'FINANCE STORY · INTERACTIVE SUMMARY' : `${this.escapeHtml(this.data.plan.person_name)} · FINANCIAL ARCHIVE`}</span>
-                <span class="lab" id="start-top-right-label" style="color:#69306D;font-size:13px;">${byoAwaiting ? 'LEDGER ANALYSIS' : `${this.escapeHtml(txnsFact?.formatted ?? '1,000')} TRANSACTIONS · ${this.escapeHtml(yearStr)}`}</span>
+              <div class="fs-start-topbar">
+                <span class="lab" id="start-top-left-label" style="color:var(--text-primary);font-size:13px;">${isB2BOrInteractive ? 'FINANCE STORY · INTERACTIVE SUMMARY' : `${this.escapeHtml(this.data.plan.person_name)} · FINANCIAL ARCHIVE`}</span>
+                <span class="lab" id="start-top-right-label" style="color:var(--text-secondary);font-size:13px;">${byoAwaiting ? 'LEDGER ANALYSIS' : `${this.escapeHtml(txnsFact?.formatted ?? '1,000')} TRANSACTIONS · ${this.escapeHtml(yearStr)}`}</span>
               </div>
 
               <div style="position:relative;z-index:2;display:grid;grid-template-columns:1.18fr 0.82fr;gap:40px;align-items:start;margin:auto 0;">
                 <!-- Left Column: Editorial Hero + Primary File Upload Focal Point -->
                 <div style="display:flex;flex-direction:column;gap:28px;">
                   <section id="start-hero-block" data-ax="b" style="display:flex;flex-direction:column;gap:14px;transform-origin:50% 100%;">
-                    <span class="lab" id="start-hero-kicker" style="font-size:12.5px;color:#69306D;">${isB2BOrInteractive ? 'EXECUTIVE INTELLIGENCE' : 'AN APP BUILT JUST FOR YOU'}</span>
-                    <h1 id="start-hero-title" style="font-size:84px;font-weight:700;letter-spacing:-0.04em;line-height:1.02;color:#0E103D;">${heroTitleText}</h1>
-                    <p id="start-hero-copy" style="font-size:20px;line-height:1.55;color:#0E103D;max-width:58ch;">${
+                    <span class="lab" id="start-hero-kicker" style="font-size:12.5px;color:var(--text-accent);">${isB2BOrInteractive ? 'EXECUTIVE INTELLIGENCE' : 'AN APP BUILT JUST FOR YOU'}</span>
+                    <h1 id="start-hero-title" style="font-size:84px;font-weight:700;letter-spacing:-0.04em;line-height:1.02;color:var(--text-primary);">${heroTitleText}</h1>
+                    <p id="start-hero-copy" style="font-size:20px;line-height:1.55;color:var(--text-secondary);max-width:58ch;">${
                       byoAwaiting
                         ? 'Turn financial ledgers, Excel workbooks, or Google Drive folders into an interactive financial summary.'
                         : this.escapeHtml(this.resolveCopy(this.data.plan.one_line))
                     }</p>
                   </section>
 
-                  <section style="background:#FAF1F9;border:1.5px solid #D3BCC0;border-radius:14px;padding:28px 30px;display:flex;flex-direction:column;gap:20px;box-shadow:0 8px 24px rgba(14,16,61,0.06);">
+                  <section class="fs-start-card" style="padding:28px 30px;display:flex;flex-direction:column;gap:20px;">
                     <div id="byo-file-upload-host" data-testid="byo-file-upload-host"></div>
 
-                    <div style="padding-top:16px;border-top:1px solid #D3BCC0;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+                    <div style="padding-top:16px;border-top:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:16px;">
                       <div style="display:grid;grid-template-columns:repeat(20, 14px);gap:4px;" aria-hidden="true">${previewCellsHtml}</div>
-                      <div style="display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#69306D;white-space:nowrap;">
+                      <div style="display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:11.5px;color:var(--text-secondary);white-space:nowrap;">
                         <span>Quiet</span>
-                        <span style="width:12px;height:12px;border-radius:3px;background:#F2D7EE;border:1px solid #D3BCC0;display:inline-block;"></span>
+                        <span style="width:12px;height:12px;border-radius:3px;background:#F2D7EE;border:1px solid var(--border-subtle);display:inline-block;"></span>
                         <span style="width:12px;height:12px;border-radius:3px;background:#D3BCC0;display:inline-block;"></span>
                         <span style="width:12px;height:12px;border-radius:3px;background:#A5668B;display:inline-block;"></span>
                         <span style="width:12px;height:12px;border-radius:3px;background:#69306D;display:inline-block;"></span>
-                        <span style="width:12px;height:12px;border-radius:3px;background:#0E103D;display:inline-block;"></span>
+                        <span style="width:12px;height:12px;border-radius:3px;background:#0E103D;border:1px solid var(--border-subtle);display:inline-block;"></span>
                         <span>Peak</span>
                       </div>
                     </div>
@@ -659,15 +639,15 @@ export class StoryPlayer {
                 </div>
 
                 <!-- Right Column: Cloud Import, Options & Primary Launch Action -->
-                <aside id="start-cta-card" data-ax="b" style="background:#FAF1F9;color:#0E103D;border:1.5px solid #D3BCC0;border-radius:14px;padding:32px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:610px;box-sizing:border-box;transform-origin:50% 100%;box-shadow:0 8px 24px rgba(14,16,61,0.06);">
+                <aside id="start-cta-card" data-ax="b" class="fs-start-card" style="padding:32px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:610px;box-sizing:border-box;transform-origin:50% 100%;">
                   <div style="display:flex;flex-direction:column;gap:20px;">
-                    <div style="padding-bottom:14px;border-bottom:1px solid #D3BCC0;">
-                      <div class="lab" id="start-cta-kicker" style="font-size:12.5px;color:#69306D;">${byoAwaiting ? 'CONNECT DATA SOURCE' : 'READY TO PLAY · 120 BPM'}</div>
+                    <div style="padding-bottom:14px;border-bottom:1px solid var(--border-subtle);">
+                      <div class="lab" id="start-cta-kicker" style="font-size:12.5px;color:var(--text-accent);">${byoAwaiting ? 'CONNECT DATA SOURCE' : 'READY TO PLAY · 120 BPM'}</div>
                     </div>
 
-                    <div id="start-stat-box" style="display:${byoAwaiting ? 'none' : 'block'};padding:18px 20px;background:#F2D7EE;border:1px solid #D3BCC0;border-radius:10px;">
-                      <div class="lab" id="start-stat-label" style="font-size:11.5px;color:#69306D;">TOTAL OPERATING OUTFLOW</div>
-                      <div class="num" style="font-size:56px;margin-top:6px;color:#0E103D;"><sup id="start-stat-sup" style="color:#69306D;">US</sup><span id="start-spend-val">${this.escapeHtml(spendFact?.formatted ?? '')}</span></div>
+                    <div id="start-stat-box" class="fs-start-highlight" style="display:${byoAwaiting ? 'none' : 'block'};padding:18px 20px;">
+                      <div class="lab" id="start-stat-label" style="font-size:11.5px;color:var(--text-secondary);">TOTAL OPERATING OUTFLOW</div>
+                      <div class="num" style="font-size:56px;margin-top:6px;color:var(--text-primary);"><sup id="start-stat-sup" style="color:var(--text-accent);">US</sup><span id="start-spend-val">${this.escapeHtml(spendFact?.formatted ?? '')}</span></div>
                     </div>
 
                     <!-- Data Input Section -->
@@ -679,9 +659,9 @@ export class StoryPlayer {
                             type="text"
                             id="byo-drive-input"
                             data-testid="byo-drive-input"
+                            class="fs-start-input"
                             autocomplete="off"
                             placeholder="https://drive.google.com/..."
-                            style="width:100%;min-height:46px;box-sizing:border-box;padding:10px 14px;background:#FFFFFF;color:#0E103D;border:1.5px solid #A5668B;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:13px;"
                           />
                           <button
                             type="button"
@@ -695,34 +675,35 @@ export class StoryPlayer {
                         </div>
                       </div>
 
-                      <details open style="border:1px solid #D3BCC0;border-radius:10px;background:#F2D7EE;padding:12px 16px;">
-                        <summary style="font-size:13px;font-weight:700;color:#69306D;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;">
+                      <details open class="fs-start-highlight" style="padding:12px 16px;">
+                        <summary style="font-size:13px;font-weight:700;color:var(--text-accent);cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;">
                           <span>Analysis options</span>
-                          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:#69306D;">OPTIONAL</span>
+                          <span style="font-family:var(--font-mono);font-size:11px;font-weight:600;color:var(--text-secondary);">OPTIONAL</span>
                         </summary>
-                        <label for="byo-deep-agent-toggle" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid #D3BCC0;cursor:pointer;user-select:none;min-height:40px;">
-                          <span style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:#0E103D;">
-                            <input type="checkbox" id="byo-deep-agent-toggle" data-testid="byo-deep-agent-toggle" style="accent-color:#69306D;width:18px;height:18px;cursor:pointer;" />
+                        <label for="byo-deep-agent-toggle" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);cursor:pointer;user-select:none;min-height:40px;">
+                          <span style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--text-primary);">
+                            <input type="checkbox" id="byo-deep-agent-toggle" data-testid="byo-deep-agent-toggle" style="accent-color:var(--accent-primary);width:18px;height:18px;cursor:pointer;" />
                             Advanced: Deep Agent Audit
                           </span>
-                          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#69306D;">UP TO 10 MIN</span>
+                          <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);">UP TO 10 MIN</span>
                         </label>
                       </details>
 
                       <div
                         id="byo-progress-box"
                         data-testid="byo-progress-box"
-                        style="display:none;padding:16px 18px;background:#F2D7EE;color:#0E103D;border:1.5px solid #A5668B;border-radius:10px;font-family:'JetBrains Mono',monospace;font-size:12.5px;"
+                        class="fs-start-highlight"
+                        style="display:none;padding:16px 18px;border-color:var(--border-strong);font-family:var(--font-mono);font-size:12.5px;"
                       >
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                          <span id="byo-progress-label" style="color:#0E103D;font-weight:700;">Processing dataset...</span>
-                          <span id="byo-progress-pct" style="color:#69306D;font-weight:600;">0%</span>
+                          <span id="byo-progress-label" style="color:var(--text-primary);font-weight:700;">Processing dataset...</span>
+                          <span id="byo-progress-pct" style="color:var(--text-accent);font-weight:600;">0%</span>
                         </div>
-                        <div style="width:100%;height:8px;background:#D3BCC0;border-radius:4px;margin-top:10px;overflow:hidden;">
-                          <div id="byo-progress-fill" style="width:0%;height:100%;background:#69306D;transition:width 0.22s ease-out;"></div>
+                        <div style="width:100%;height:8px;background:var(--border-subtle);border-radius:4px;margin-top:10px;overflow:hidden;">
+                          <div id="byo-progress-fill" style="width:0%;height:100%;background:var(--accent-primary);transition:width 0.22s ease-out;"></div>
                         </div>
-                        <div id="byo-deep-agent-notice" data-testid="byo-deep-agent-notice" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #D3BCC0;flex-direction:column;gap:10px;">
-                          <div style="font-size:12px;color:#0E103D;line-height:1.45;">Deep Agent Audit running in Python sandbox (can take up to 10 minutes)...</div>
+                        <div id="byo-deep-agent-notice" data-testid="byo-deep-agent-notice" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);flex-direction:column;gap:10px;">
+                          <div style="font-size:12px;color:var(--text-secondary);line-height:1.45;">Deep Agent Audit running in Python sandbox (can take up to 10 minutes)...</div>
                           <button type="button" id="byo-skip-agent-btn" data-testid="byo-skip-agent-btn" class="fs-btn fs-btn-secondary" style="align-self:flex-start;font-size:12.5px;">Skip wait &amp; open fast summary →</button>
                         </div>
                       </div>
@@ -732,32 +713,32 @@ export class StoryPlayer {
                         data-testid="byo-status-msg"
                         role="status"
                         aria-live="polite"
-                        style="display:none;padding:12px 16px;background:#F2D7EE;color:#0E103D;border:1.5px solid #A5668B;border-radius:8px;font-size:13.5px;font-weight:500;line-height:1.45;"
+                        class="fs-start-status"
                       ></div>
 
                       <!-- Upload Disclaimer -->
                       <div
                         id="byo-upload-disclaimer"
                         data-testid="byo-upload-disclaimer"
-                        style="font-size:12.5px;line-height:1.55;color:#0E103D;padding-top:14px;border-top:1px solid #D3BCC0;"
+                        class="fs-start-disclaimer"
                       >
                         <p style="margin:0 0 8px 0;">
-                          By using this feature, you confirm that you have the necessary rights to any content that you upload. Do not generate content that infringes on others’ intellectual property or privacy rights. Your use of this generative AI service is subject to our <a href="https://policies.google.com/terms/generative-ai/use-policy" target="_blank" rel="noopener noreferrer" style="color:#69306D;text-decoration:underline;font-weight:700;">Prohibited Use Policy</a>.
+                          By using this feature, you confirm that you have the necessary rights to any content that you upload. Do not generate content that infringes on others’ intellectual property or privacy rights. Your use of this generative AI service is subject to our <a href="https://policies.google.com/terms/generative-ai/use-policy" target="_blank" rel="noopener noreferrer">Prohibited Use Policy</a>.
                         </p>
                         <p style="margin:0;">
-                          Please note that uploads, including those from Google Workspace, may be used to develop and improve Google products and services in accordance with our <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer" style="color:#69306D;text-decoration:underline;font-weight:700;">terms</a>.
+                          Please note that uploads, including those from Google Workspace, may be used to develop and improve Google products and services in accordance with our <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">terms</a>.
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <button type="button" id="start-open-btn" data-testid="start-open-btn" class="fs-btn fs-btn-primary mag" style="width:100%;min-height:54px;padding:16px 24px;font-size:17px;font-weight:700;border-radius:10px;text-align:center;">
+                  <button type="button" id="start-open-btn" data-testid="start-open-btn" class="fs-btn fs-btn-primary mag" style="width:100%;min-height:54px;padding:16px 24px;font-size:17px;font-weight:700;border-radius:12px;text-align:center;">
                     ${openBtnText} <span class="start-cta-arrow" style="display:inline-block">→</span>
                   </button>
                 </aside>
               </div>
 
-              <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding-top:16px;border-top:1px solid #D3BCC0;font-family:'JetBrains Mono',monospace;font-size:12px;color:#69306D;">
+              <div class="fs-start-footer">
                 <span>CSV (.csv) · Excel (.xlsx, .xls) · Google Drive &amp; Sheets</span>
                 <span>Shortcuts: ← → chapters · Space play/pause · E explore · A ask</span>
               </div>
@@ -827,13 +808,13 @@ export class StoryPlayer {
       .join('');
 
     this.askLayerEl.innerHTML = `
-      <div class="blk ia" data-ax="l" style="position:absolute;left:64px;top:84px;width:1792px;height:172px;background:#FAF1F9;color:#0E103D;border:1.5px solid #A5668B;border-radius:14px;transform-origin:0 50%;pointer-events:auto;">
-        <div class="lab tx" style="position:absolute;left:28px;top:16px;right:28px;display:flex;justify-content:space-between;align-items:center;color:#69306D;">
+      <div class="blk ia" data-ax="l" style="position:absolute;left:64px;top:84px;width:1792px;height:172px;background:var(--bg-glass);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));color:var(--text-primary);border:1px solid var(--border-strong);border-radius:16px;transform-origin:0 50%;pointer-events:auto;">
+        <div class="lab tx" style="position:absolute;left:28px;top:16px;right:28px;display:flex;justify-content:space-between;align-items:center;color:var(--text-accent);">
           <label for="askin" style="cursor:pointer;">ASK A QUESTION ABOUT YOUR FINANCIAL LEDGER</label>
           <button type="button" id="ask-close-btn" data-testid="ask-close-btn" class="fs-btn fs-btn-secondary" style="font-size:13px;min-height:36px;padding:6px 14px;cursor:pointer;">← Back to story</button>
         </div>
-        <input class="tx ia" id="askin" data-testid="ask-input" autocomplete="off" spellcheck="false" placeholder="What was our total revenue last month?" style="position:absolute;left:28px;top:64px;width:1500px;height:84px;padding:0 20px;background:#FFFFFF;border:1.5px solid #A5668B;border-radius:10px;font-size:40px;font-weight:500;letter-spacing:-0.02em;color:#0E103D;caret-color:#69306D;" />
-        <button type="button" class="tx ia fs-btn fs-btn-primary mag" id="askgo" data-testid="ask-submit-btn" style="position:absolute;right:28px;top:64px;width:214px;height:84px;border-radius:10px;font-family:'Plus Jakarta Sans',sans-serif;font-size:17px;font-weight:700;cursor:pointer;">Ask ↵</button>
+        <input class="tx ia" id="askin" data-testid="ask-input" autocomplete="off" spellcheck="false" placeholder="What was our total revenue last month?" style="position:absolute;left:28px;top:64px;width:1500px;height:84px;padding:0 20px;background:var(--input-bg);border:1px solid var(--border-strong);border-radius:12px;font-size:40px;font-weight:500;letter-spacing:-0.02em;color:var(--text-primary);caret-color:var(--accent-secondary);" />
+        <button type="button" class="tx ia fs-btn fs-btn-primary mag" id="askgo" data-testid="ask-submit-btn" style="position:absolute;right:28px;top:64px;width:214px;height:84px;border-radius:12px;font-family:var(--font-display);font-size:17px;font-weight:700;cursor:pointer;">Ask ↵</button>
       </div>
       <div class="tx ia" id="asks" style="position:absolute;left:64px;top:276px;display:flex;gap:10px;flex-wrap:wrap;width:1792px;pointer-events:auto;">${chipsHtml}</div>
       <div class="lab tx" style="position:absolute;left:64px;top:362px;color:#D3BCC0;">ANSWER</div>
@@ -844,7 +825,7 @@ export class StoryPlayer {
         <div style="font-size:32px;letter-spacing:-0.015em;line-height:1.25" id="askintt"></div>
         <div class="lab" style="position:static;font-size:12px;margin-top:10px;color:#D3BCC0;" id="askmeta"></div>
       </div>
-      <div class="blk later ia" data-ax="b" id="askrc" data-testid="ask-receipts-block" style="position:absolute;left:1424px;top:362px;width:432px;height:616px;background:#FAF1F9;color:#0E103D;border:1.5px solid #A5668B;border-radius:14px;transform-origin:50% 100%;pointer-events:auto;">
+      <div class="blk later ia" data-ax="b" id="askrc" data-testid="ask-receipts-block" style="position:absolute;left:1424px;top:362px;width:432px;height:616px;background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:16px;transform-origin:50% 100%;pointer-events:auto;">
         <div class="tx" id="askrct" style="position:absolute;left:24px;top:22px;right:24px"></div>
       </div>
       ${this.grid.renderAnnotationsHtml(GRID_PRESETS.ask, { legend: false, dows: true })}
@@ -911,12 +892,11 @@ export class StoryPlayer {
     if (!message) {
       msgEl.style.display = 'none';
       msgEl.textContent = '';
+      msgEl.classList.remove('is-error');
       return;
     }
     msgEl.style.display = 'block';
-    msgEl.style.color = '#0E103D';
-    msgEl.style.borderColor = isError ? '#69306D' : '#A5668B';
-    msgEl.style.background = isError ? '#D3BCC0' : '#F2D7EE';
+    msgEl.classList.toggle('is-error', isError);
     msgEl.textContent = isError ? `Notice: ${message}` : message;
   }
 
@@ -1324,6 +1304,17 @@ export class StoryPlayer {
   }
 
   private bindEvents(): void {
+    // Persistent Light / Dark Theme Toggle
+    const themeToggleBtn = this.rootEl.querySelector<HTMLButtonElement>('#nav-theme-toggle-btn');
+    themeToggleBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const next = toggleTheme();
+      this.syncThemeToggleButton(next);
+    });
+    this.unsubscribeTheme = subscribeTheme((theme) => {
+      this.syncThemeToggleButton(theme);
+    });
+
     // Google Drive URL Import & Deep Agent Skip
     const driveInput = this.rootEl.querySelector<HTMLInputElement>('#byo-drive-input');
     const driveFetchBtn = this.rootEl.querySelector<HTMLButtonElement>('#byo-drive-fetch-btn');
@@ -2148,7 +2139,7 @@ export class StoryPlayer {
       .slice(0, 11);
 
     rcContentEl.innerHTML = `
-      <div class="lab" style="position:static;display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1.5px solid #D3BCC0;color:#0E103D;">
+      <div class="lab" style="position:static;display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--border-subtle);color:var(--text-primary);">
         <span>RECEIPTS (${res.matching_txn_ids.length})</span>
         <button type="button" id="ask-open-drawer-btn" class="fs-btn fs-btn-primary" style="font-size:12px;min-height:36px;padding:6px 12px;cursor:pointer;">Full Drawer →</button>
       </div>
@@ -2156,11 +2147,11 @@ export class StoryPlayer {
         ${topRows
           .map(
             (t) =>
-              `<div class="rc ar" style="font:500 13.5px/1.25 'JetBrains Mono',monospace;display:flex;gap:8px;padding:8px 0;align-items:baseline;border-bottom:1px solid #D3BCC0;color:#0E103D;">
-                <span style="color:#69306D;">${this.escapeHtml(t.date.slice(5))}</span>
+              `<div class="rc ar" style="font:500 13.5px/1.25 var(--font-mono);display:flex;gap:8px;padding:8px 0;align-items:baseline;border-bottom:1px solid var(--border-subtle);color:var(--text-primary);">
+                <span style="color:var(--text-secondary);">${this.escapeHtml(t.date.slice(5))}</span>
                 <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px">${this.escapeHtml(t.merchant)}</span>
-                <span class="ld" style="flex:1;border-bottom:1px dotted #A5668B;"></span>
-                <span style="color:#0E103D;font-weight:700;">${formatMoneyMinor(t.amount_minor, { showCents: true, prefix: '' })}</span>
+                <span class="ld" style="flex:1;border-bottom:1px dotted var(--accent-secondary);"></span>
+                <span style="color:var(--text-primary);font-weight:700;">${formatMoneyMinor(t.amount_minor, { showCents: true, prefix: '' })}</span>
               </div>`
           )
           .join('')}
@@ -2390,6 +2381,10 @@ export class StoryPlayer {
     if (this.keydownBound) {
       window.removeEventListener('keydown', this.keydownBound);
       this.keydownBound = null;
+    }
+    if (this.unsubscribeTheme) {
+      this.unsubscribeTheme();
+      this.unsubscribeTheme = null;
     }
   }
 

@@ -10,6 +10,7 @@ import './styles.css';
 export * from './motion.js';
 export * from './tokens.js';
 export * from './palette.js';
+export * from './theme.js';
 export * from './components/index.js';
 export * from './canvas/stage-canvas.js';
 export * from './prototype.js';
