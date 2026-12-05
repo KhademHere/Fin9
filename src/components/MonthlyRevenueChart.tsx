@@ -62,6 +62,27 @@ const QUARTER_MONTH_SPANS = {
 
 export type RevenueChartViewMode = 'monthly' | 'yoy' | 'quarterly' | 'category';
 
+export type RevenueMetricMode = 'absolute' | 'mom_growth';
+
+export interface ChartMetricToggleOption {
+  readonly id: RevenueMetricMode;
+  readonly label: string;
+  readonly description: string;
+}
+
+export const CHART_METRIC_OPTIONS: readonly ChartMetricToggleOption[] = [
+  {
+    id: 'absolute',
+    label: 'Absolute',
+    description: 'Display monthly revenue inflows in currency units',
+  },
+  {
+    id: 'mom_growth',
+    label: 'MoM growth (%)',
+    description: 'Display month-over-previous-month percentage growth rate',
+  },
+] as const;
+
 export interface ChartViewToggleOption {
   readonly id: RevenueChartViewMode;
   readonly label: string;
@@ -122,6 +143,11 @@ export interface MonthlyRevenueSummary {
   readonly averageMonthlyMinor: number;
   readonly averageMonthly: number;
   readonly peakMonth: MonthlyRevenuePoint | null;
+  readonly avgMomGrowthPct: number | null;
+  readonly latestMomGrowthPct: number | null;
+  readonly bestGrowthMonth: MonthlyRevenuePoint | null;
+  readonly worstGrowthMonth: MonthlyRevenuePoint | null;
+  readonly hasMomGrowthData: boolean;
   readonly anomalies: readonly MonthlyRevenuePoint[];
   readonly highlightedPoints: readonly MonthlyRevenuePoint[];
   readonly totalInflowCount: number;
@@ -136,10 +162,12 @@ export interface YearOverYearPoint {
   readonly currentRevenue: number;
   readonly formattedCurrent: string;
   readonly currentCount: number;
+  readonly currentMomDeltaPct: number | null;
   readonly previousRevenueMinor: number;
   readonly previousRevenue: number;
   readonly formattedPrevious: string;
   readonly previousCount: number;
+  readonly previousMomDeltaPct: number | null;
   readonly yoyDeltaMinor: number | null;
   readonly yoyDeltaPct: number | null;
   readonly isPeak: boolean;
@@ -159,6 +187,9 @@ export interface YearOverYearSummary {
   readonly previousYearTotalMinor: number;
   readonly overallYoYDeltaMinor: number | null;
   readonly overallYoYDeltaPct: number | null;
+  readonly avgCurrentMomPct: number | null;
+  readonly avgPreviousMomPct: number | null;
+  readonly hasMomGrowthData: boolean;
   readonly peakPoint: YearOverYearPoint | null;
   readonly anomalies: readonly YearOverYearPoint[];
   readonly highlightedPoints: readonly YearOverYearPoint[];
@@ -296,6 +327,7 @@ export interface RevenueChartCsvExport {
   readonly csv: string;
   readonly rowCount: number;
   readonly viewMode: RevenueChartViewMode;
+  readonly metricMode: RevenueMetricMode;
   readonly priorYearOverlay: boolean;
   readonly selectedPriorYear: string | null;
 }
@@ -315,6 +347,12 @@ export interface MonthlyRevenueChartProps {
   defaultViewMode?: RevenueChartViewMode;
   /** Callback fired when the user switches the chart view toggle. */
   onViewModeChange?: (mode: RevenueChartViewMode) => void;
+  /** Controlled display metric ('absolute' revenue vs 'mom_growth' percentage-over-previous-month). */
+  metricMode?: RevenueMetricMode;
+  /** Initial uncontrolled display metric. Defaults to 'absolute'. */
+  defaultMetricMode?: RevenueMetricMode;
+  /** Callback fired when the user toggles between absolute revenue and MoM growth rate. */
+  onMetricModeChange?: (mode: RevenueMetricMode) => void;
   /** Controlled toggle for overlaying a selected previous year on the bar chart. */
   priorYearOverlay?: boolean;
   /** Initial uncontrolled state for the prior-year overlay toggle. Defaults to false. */
@@ -472,6 +510,11 @@ export function computeMonthlyRevenueTrends(
       averageMonthlyMinor: 0,
       averageMonthly: 0,
       peakMonth: null,
+      avgMomGrowthPct: null,
+      latestMomGrowthPct: null,
+      bestGrowthMonth: null,
+      worstGrowthMonth: null,
+      hasMomGrowthData: false,
       anomalies: [],
       highlightedPoints: [],
       totalInflowCount: 0,
@@ -644,6 +687,32 @@ export function computeMonthlyRevenueTrends(
 
   const anomalies = points.filter((p) => p.isAnomaly);
   const highlightedPoints = points.filter((p) => p.annotation !== null);
+  const growthPoints = points.filter((p) => p.momDeltaPct !== null);
+  const avgMomGrowthPct =
+    growthPoints.length > 0
+      ? Math.round(
+          (growthPoints.reduce((acc, p) => acc + (p.momDeltaPct ?? 0), 0) / growthPoints.length) *
+            10
+        ) / 10
+      : null;
+  const latestMomGrowthPct =
+    growthPoints.length > 0 ? growthPoints[growthPoints.length - 1]!.momDeltaPct : null;
+  let bestGrowthMonth: MonthlyRevenuePoint | null = null;
+  let worstGrowthMonth: MonthlyRevenuePoint | null = null;
+  for (const pt of growthPoints) {
+    if (
+      bestGrowthMonth === null ||
+      (pt.momDeltaPct ?? -Infinity) > (bestGrowthMonth.momDeltaPct ?? -Infinity)
+    ) {
+      bestGrowthMonth = pt;
+    }
+    if (
+      worstGrowthMonth === null ||
+      (pt.momDeltaPct ?? Infinity) < (worstGrowthMonth.momDeltaPct ?? Infinity)
+    ) {
+      worstGrowthMonth = pt;
+    }
+  }
 
   return {
     points,
@@ -651,6 +720,11 @@ export function computeMonthlyRevenueTrends(
     averageMonthlyMinor,
     averageMonthly: Math.round(averageMonthlyMinor) / 100,
     peakMonth: peakIdx >= 0 && peakMinor > 0 ? points[peakIdx]! : null,
+    avgMomGrowthPct,
+    latestMomGrowthPct,
+    bestGrowthMonth,
+    worstGrowthMonth,
+    hasMomGrowthData: growthPoints.length > 0,
     anomalies,
     highlightedPoints,
     totalInflowCount,
@@ -681,6 +755,9 @@ export function computeYearOverYearComparison(
       previousYearTotalMinor: 0,
       overallYoYDeltaMinor: null,
       overallYoYDeltaPct: null,
+      avgCurrentMomPct: null,
+      avgPreviousMomPct: null,
+      hasMomGrowthData: false,
       peakPoint: null,
       anomalies: [],
       highlightedPoints: [],
@@ -793,6 +870,24 @@ export function computeYearOverYearComparison(
   }
 
   const points: YearOverYearPoint[] = rawPoints.map((pt, idx) => {
+    const prevPoint = idx > 0 ? rawPoints[idx - 1]! : null;
+    const currentMomDeltaPct =
+      prevPoint && prevPoint.currentRevenueMinor > 0
+        ? Math.round(
+            ((pt.currentRevenueMinor - prevPoint.currentRevenueMinor) /
+              prevPoint.currentRevenueMinor) *
+              1000
+          ) / 10
+        : null;
+    const previousMomDeltaPct =
+      hasComparisonYear && prevPoint && prevPoint.previousRevenueMinor > 0
+        ? Math.round(
+            ((pt.previousRevenueMinor - prevPoint.previousRevenueMinor) /
+              prevPoint.previousRevenueMinor) *
+              1000
+          ) / 10
+        : null;
+
     const isPeak = idx === peakIdx && pt.currentRevenueMinor > 0;
     const isDecline =
       hasComparisonYear &&
@@ -841,11 +936,32 @@ export function computeYearOverYearComparison(
 
     return {
       ...pt,
+      currentMomDeltaPct,
+      previousMomDeltaPct,
       isPeak,
       isAnomaly,
       annotation,
     };
   });
+
+  const currentMomValues = points
+    .map((p) => p.currentMomDeltaPct)
+    .filter((v): v is number => v !== null);
+  const previousMomValues = points
+    .map((p) => p.previousMomDeltaPct)
+    .filter((v): v is number => v !== null);
+  const avgCurrentMomPct =
+    currentMomValues.length > 0
+      ? Math.round(
+          (currentMomValues.reduce((acc, v) => acc + v, 0) / currentMomValues.length) * 10
+        ) / 10
+      : null;
+  const avgPreviousMomPct =
+    previousMomValues.length > 0
+      ? Math.round(
+          (previousMomValues.reduce((acc, v) => acc + v, 0) / previousMomValues.length) * 10
+        ) / 10
+      : null;
 
   const overallYoYDeltaMinor = hasComparisonYear
     ? currentYearTotalMinor - previousYearTotalMinor
@@ -867,6 +983,9 @@ export function computeYearOverYearComparison(
     previousYearTotalMinor,
     overallYoYDeltaMinor,
     overallYoYDeltaPct,
+    avgCurrentMomPct,
+    avgPreviousMomPct,
+    hasMomGrowthData: currentMomValues.length > 0 || previousMomValues.length > 0,
     peakPoint: peakIdx >= 0 && peakMinor > 0 ? points[peakIdx]! : null,
     anomalies: points.filter((p) => p.isAnomaly),
     highlightedPoints: points.filter((p) => p.annotation !== null),
@@ -1657,20 +1776,28 @@ function formatCompactAxisCurrency(value: number, symbol: string): string {
   return `${symbol}${Math.round(value).toLocaleString('en-US')}`;
 }
 
+function formatCompactAxisPercent(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return '0%';
+  const rounded = Number.isInteger(value) ? value.toString() : value.toFixed(1);
+  return value > 0 ? `+${rounded}%` : `${rounded}%`;
+}
+
 interface MonthlyTooltipProps {
   active?: boolean;
   payload?: ReadonlyArray<{ payload?: MonthlyRevenuePoint }>;
+  metricMode?: RevenueMetricMode;
 }
 
-function RevenueTooltip({ active, payload }: MonthlyTooltipProps) {
+function RevenueTooltip({ active, payload, metricMode = 'absolute' }: MonthlyTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   const point = payload[0]?.payload;
   if (!point) return null;
 
+  const isMom = metricMode === 'mom_growth';
   const deltaLabel =
     point.momDeltaPct !== null
       ? `${formatSignedPct(point.momDeltaPct)} vs prior month`
-      : null;
+      : 'No prior-month baseline';
   const avgLabel =
     point.vsAvgPct !== null ? `${formatSignedPct(point.vsAvgPct)} vs monthly avg` : null;
 
@@ -1680,12 +1807,23 @@ function RevenueTooltip({ active, payload }: MonthlyTooltipProps) {
         {point.fullLabel}
         {point.annotation ? ` · ${point.annotation.shortLabel}` : ''}
       </div>
-      <div className="fs-chart-tooltip-val">{point.formattedRevenue}</div>
+      <div className="fs-chart-tooltip-val">
+        {isMom
+          ? point.momDeltaPct !== null
+            ? formatSignedPct(point.momDeltaPct)
+            : 'No baseline'
+          : point.formattedRevenue}
+      </div>
+      {isMom ? (
+        <div className="fs-chart-tooltip-meta">Revenue: {point.formattedRevenue}</div>
+      ) : null}
       <div className="fs-chart-tooltip-meta">
         {point.transactionCount.toLocaleString('en-US')}{' '}
         {point.transactionCount === 1 ? 'revenue inflow' : 'revenue inflows'}
       </div>
-      {deltaLabel ? <div className="fs-chart-tooltip-meta">{deltaLabel}</div> : null}
+      {!isMom && point.momDeltaPct !== null ? (
+        <div className="fs-chart-tooltip-meta">{deltaLabel}</div>
+      ) : null}
       {avgLabel && !point.annotation ? (
         <div className="fs-chart-tooltip-meta">{avgLabel}</div>
       ) : null}
@@ -1706,6 +1844,7 @@ interface YoYTooltipProps {
   }>;
   currentYear: string | null;
   previousYear: string | null;
+  metricMode?: RevenueMetricMode;
 }
 
 function YearOverYearTooltip({
@@ -1713,10 +1852,13 @@ function YearOverYearTooltip({
   payload,
   currentYear,
   previousYear,
+  metricMode = 'absolute',
 }: YoYTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   const point = payload[0]?.payload;
   if (!point) return null;
+
+  const isMom = metricMode === 'mom_growth' && 'currentMomDeltaPct' in point;
 
   return (
     <div className="fs-chart-tooltip">
@@ -1724,20 +1866,49 @@ function YearOverYearTooltip({
         {point.fullLabel}
         {point.annotation ? ` · ${point.annotation.shortLabel}` : ''}
       </div>
-      <div className="fs-chart-tooltip-val">{point.formattedCurrent}</div>
-      <div className="fs-chart-tooltip-meta">
-        Current Year ({currentYear}): {point.formattedCurrent} ({point.currentCount}{' '}
-        {point.currentCount === 1 ? 'inflow' : 'inflows'})
+      <div className="fs-chart-tooltip-val">
+        {isMom
+          ? point.currentMomDeltaPct !== null
+            ? formatSignedPct(point.currentMomDeltaPct)
+            : 'No baseline'
+          : point.formattedCurrent}
       </div>
-      {previousYear ? (
-        <div className="fs-chart-tooltip-meta">
-          Prior Year ({previousYear}): {point.formattedPrevious} ({point.previousCount}{' '}
-          {point.previousCount === 1 ? 'inflow' : 'inflows'})
-        </div>
-      ) : null}
+      {isMom ? (
+        <>
+          <div className="fs-chart-tooltip-meta">
+            Current Year ({currentYear}) MoM:{' '}
+            {point.currentMomDeltaPct !== null
+              ? formatSignedPct(point.currentMomDeltaPct)
+              : 'No baseline'}{' '}
+            ({point.formattedCurrent})
+          </div>
+          {previousYear ? (
+            <div className="fs-chart-tooltip-meta">
+              Prior Year ({previousYear}) MoM:{' '}
+              {point.previousMomDeltaPct !== null
+                ? formatSignedPct(point.previousMomDeltaPct)
+                : 'No baseline'}{' '}
+              ({point.formattedPrevious})
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <div className="fs-chart-tooltip-meta">
+            Current Year ({currentYear}): {point.formattedCurrent} ({point.currentCount}{' '}
+            {point.currentCount === 1 ? 'inflow' : 'inflows'})
+          </div>
+          {previousYear ? (
+            <div className="fs-chart-tooltip-meta">
+              Prior Year ({previousYear}): {point.formattedPrevious} ({point.previousCount}{' '}
+              {point.previousCount === 1 ? 'inflow' : 'inflows'})
+            </div>
+          ) : null}
+        </>
+      )}
       {point.yoyDeltaPct !== null && point.yoyDeltaMinor !== null ? (
         <div className="fs-chart-tooltip-meta">
-          Variance: {formatSignedPct(point.yoyDeltaPct)} ({formatSignedMoneyMinor(point.yoyDeltaMinor)})
+          YoY variance: {formatSignedPct(point.yoyDeltaPct)} ({formatSignedMoneyMinor(point.yoyDeltaMinor)})
         </div>
       ) : null}
       {point.annotation ? (
@@ -1902,18 +2073,21 @@ function serializeCsvRows(
 export interface BuildRevenueChartCsvParams {
   transactions: readonly Transaction[];
   viewMode: RevenueChartViewMode;
+  metricMode?: RevenueMetricMode;
   priorYearOverlay?: boolean;
   selectedPriorYear?: string | null;
   datasetName?: string;
 }
 
 /**
- * Builds an RFC-4180 CSV export payload matching the exact chart view, active
- * filters, and optional Prior Year vs Current Year overlay currently displayed.
+ * Builds an RFC-4180 CSV export payload matching the exact chart view, display
+ * metric (absolute revenue vs. MoM growth %), active filters, and optional
+ * Prior Year vs Current Year overlay currently displayed.
  */
 export function buildRevenueChartCsv({
   transactions,
   viewMode,
+  metricMode = 'absolute',
   priorYearOverlay = false,
   selectedPriorYear = null,
   datasetName,
@@ -1923,11 +2097,44 @@ export function buildRevenueChartCsv({
   const canOverlay = yoySummary.previousYearOptions.length > 0;
   const effectiveOverlay = canOverlay && (viewMode === 'yoy' || priorYearOverlay);
   const resolvedPriorYear = effectiveOverlay ? yoySummary.previousYear : null;
+  const effectiveMetricMode: RevenueMetricMode =
+    viewMode === 'monthly' || viewMode === 'yoy' ? metricMode : 'absolute';
+  const isMomMode = effectiveMetricMode === 'mom_growth';
 
   if (viewMode === 'yoy' || (viewMode === 'monthly' && effectiveOverlay)) {
     const curYear = yoySummary.currentYear ?? 'Current';
     const prevYear = yoySummary.previousYear;
     if (yoySummary.hasComparisonYear && prevYear) {
+      if (isMomMode) {
+        const headers = [
+          'Month',
+          `Current Year (${curYear}) MoM Growth (%)`,
+          `Current Year (${curYear}) Revenue`,
+          `Prior Year (${prevYear}) MoM Growth (%)`,
+          `Prior Year (${prevYear}) Revenue`,
+          'YoY Change (%)',
+          'Annotation',
+        ];
+        const rows = yoySummary.points.map((pt) => [
+          { value: FULL_MONTHS[pt.monthIndex - 1] ?? pt.label },
+          { value: formatCsvOptionalPct(pt.currentMomDeltaPct), numeric: true },
+          { value: formatCsvMinorDecimal(pt.currentRevenueMinor), numeric: true },
+          { value: formatCsvOptionalPct(pt.previousMomDeltaPct), numeric: true },
+          { value: formatCsvMinorDecimal(pt.previousRevenueMinor), numeric: true },
+          { value: formatCsvOptionalPct(pt.yoyDeltaPct), numeric: true },
+          { value: pt.annotation?.headline ?? '' },
+        ]);
+        return {
+          filename: `${baseSlug}-${viewMode === 'monthly' ? 'monthly' : 'yoy'}-mom-growth-${curYear}-vs-${prevYear}.csv`,
+          csv: serializeCsvRows(headers, rows),
+          rowCount: rows.length,
+          viewMode,
+          metricMode: effectiveMetricMode,
+          priorYearOverlay: effectiveOverlay,
+          selectedPriorYear: prevYear,
+        };
+      }
+
       const headers = [
         'Month',
         `Current Year (${curYear}) Revenue`,
@@ -1953,8 +2160,29 @@ export function buildRevenueChartCsv({
         csv: serializeCsvRows(headers, rows),
         rowCount: rows.length,
         viewMode,
+        metricMode: effectiveMetricMode,
         priorYearOverlay: effectiveOverlay,
         selectedPriorYear: prevYear,
+      };
+    }
+
+    if (isMomMode) {
+      const headers = ['Month', `${curYear} MoM Growth (%)`, `${curYear} Revenue`, 'Inflow Count', 'Annotation'];
+      const rows = yoySummary.points.map((pt) => [
+        { value: FULL_MONTHS[pt.monthIndex - 1] ?? pt.label },
+        { value: formatCsvOptionalPct(pt.currentMomDeltaPct), numeric: true },
+        { value: formatCsvMinorDecimal(pt.currentRevenueMinor), numeric: true },
+        { value: String(pt.currentCount), numeric: true },
+        { value: pt.annotation?.headline ?? '' },
+      ]);
+      return {
+        filename: `${baseSlug}-yoy-mom-growth-${curYear}.csv`,
+        csv: serializeCsvRows(headers, rows),
+        rowCount: rows.length,
+        viewMode,
+        metricMode: effectiveMetricMode,
+        priorYearOverlay: false,
+        selectedPriorYear: null,
       };
     }
 
@@ -1970,6 +2198,7 @@ export function buildRevenueChartCsv({
       csv: serializeCsvRows(headers, rows),
       rowCount: rows.length,
       viewMode,
+      metricMode: effectiveMetricMode,
       priorYearOverlay: false,
       selectedPriorYear: null,
     };
@@ -2007,6 +2236,7 @@ export function buildRevenueChartCsv({
         csv: serializeCsvRows(headers, rows),
         rowCount: rows.length,
         viewMode,
+        metricMode: effectiveMetricMode,
         priorYearOverlay: true,
         selectedPriorYear: qYoY.previousYear,
       };
@@ -2038,6 +2268,7 @@ export function buildRevenueChartCsv({
       csv: serializeCsvRows(headers, rows),
       rowCount: rows.length,
       viewMode,
+      metricMode: effectiveMetricMode,
       priorYearOverlay: false,
       selectedPriorYear: null,
     };
@@ -2076,6 +2307,7 @@ export function buildRevenueChartCsv({
         csv: serializeCsvRows(headers, rows),
         rowCount: rows.length,
         viewMode,
+        metricMode: effectiveMetricMode,
         priorYearOverlay: true,
         selectedPriorYear: catYoY.previousYear,
       };
@@ -2096,6 +2328,7 @@ export function buildRevenueChartCsv({
       csv: serializeCsvRows(headers, rows),
       rowCount: rows.length,
       viewMode,
+      metricMode: effectiveMetricMode,
       priorYearOverlay: false,
       selectedPriorYear: null,
     };
@@ -2103,6 +2336,36 @@ export function buildRevenueChartCsv({
 
   // Default: Monthly Trends (no prior-year overlay)
   const monthly = computeMonthlyRevenueTrends(transactions);
+  if (isMomMode) {
+    const headers = [
+      'Month Key',
+      'Month',
+      'MoM Growth (%)',
+      'Revenue',
+      'Inflow Count',
+      'Vs Monthly Avg (%)',
+      'Annotation',
+    ];
+    const rows = monthly.points.map((pt) => [
+      { value: pt.monthKey },
+      { value: pt.fullLabel },
+      { value: formatCsvOptionalPct(pt.momDeltaPct), numeric: true },
+      { value: formatCsvMinorDecimal(pt.revenueMinor), numeric: true },
+      { value: String(pt.transactionCount), numeric: true },
+      { value: formatCsvOptionalPct(pt.vsAvgPct), numeric: true },
+      { value: pt.annotation?.headline ?? '' },
+    ]);
+    return {
+      filename: `${baseSlug}-monthly-mom-growth.csv`,
+      csv: serializeCsvRows(headers, rows),
+      rowCount: rows.length,
+      viewMode: 'monthly',
+      metricMode: effectiveMetricMode,
+      priorYearOverlay: false,
+      selectedPriorYear: resolvedPriorYear,
+    };
+  }
+
   const headers = [
     'Month Key',
     'Month',
@@ -2126,6 +2389,7 @@ export function buildRevenueChartCsv({
     csv: serializeCsvRows(headers, rows),
     rowCount: rows.length,
     viewMode: 'monthly',
+    metricMode: effectiveMetricMode,
     priorYearOverlay: false,
     selectedPriorYear: resolvedPriorYear,
   };
@@ -2159,6 +2423,9 @@ export function MonthlyRevenueChart({
   viewMode,
   defaultViewMode = 'monthly',
   onViewModeChange,
+  metricMode,
+  defaultMetricMode = 'absolute',
+  onMetricModeChange,
   priorYearOverlay,
   defaultPriorYearOverlay = false,
   onPriorYearOverlayChange,
@@ -2173,6 +2440,15 @@ export function MonthlyRevenueChart({
   const instanceId = useId();
   const [internalViewMode, setInternalViewMode] = useState<RevenueChartViewMode>(defaultViewMode);
   const activeView: RevenueChartViewMode = viewMode ?? internalViewMode;
+
+  const [internalMetricMode, setInternalMetricMode] =
+    useState<RevenueMetricMode>(defaultMetricMode);
+  const requestedMetricMode: RevenueMetricMode = metricMode ?? internalMetricMode;
+  const supportsMomGrowth = activeView === 'monthly' || activeView === 'yoy';
+  const effectiveMetricMode: RevenueMetricMode = supportsMomGrowth
+    ? requestedMetricMode
+    : 'absolute';
+  const isMomGrowthMode = effectiveMetricMode === 'mom_growth';
 
   const [internalOverlay, setInternalOverlay] = useState<boolean>(defaultPriorYearOverlay);
   const rawOverlayEnabled = priorYearOverlay ?? internalOverlay;
@@ -2232,6 +2508,18 @@ export function MonthlyRevenueChart({
       onViewModeChange?.(nextView);
     },
     [onViewModeChange, viewMode]
+  );
+
+  const handleSelectMetricMode = useCallback(
+    (nextMetric: RevenueMetricMode) => {
+      if (!supportsMomGrowth) return;
+      if (metricMode === undefined) {
+        setInternalMetricMode(nextMetric);
+      }
+      setHoveredKey(null);
+      onMetricModeChange?.(nextMetric);
+    },
+    [metricMode, onMetricModeChange, supportsMomGrowth]
   );
 
   const handleTogglePriorYearOverlay = useCallback(() => {
@@ -2313,6 +2601,7 @@ export function MonthlyRevenueChart({
     const exported = buildRevenueChartCsv({
       transactions,
       viewMode: activeView,
+      metricMode: effectiveMetricMode,
       priorYearOverlay: isOverlayActive,
       selectedPriorYear: resolvedPriorYear,
       datasetName,
@@ -2330,6 +2619,7 @@ export function MonthlyRevenueChart({
   }, [
     activeView,
     datasetName,
+    effectiveMetricMode,
     hasRevenueData,
     isOverlayActive,
     onExportCsv,
@@ -2465,10 +2755,12 @@ export function MonthlyRevenueChart({
     [handleBarHoverKey]
   );
 
-  // Resolve header copy per view + overlay state
+  // Resolve header copy per view + overlay + metric mode
   const chartHeading = useMemo(() => {
     if (activeView === 'monthly' && isOverlayActive && resolvedPriorYear && yoySummary.currentYear) {
-      return `Monthly revenue — Prior Year (${resolvedPriorYear}) vs Current Year (${yoySummary.currentYear})`;
+      return isMomGrowthMode
+        ? `Monthly MoM growth (%) — Prior Year (${resolvedPriorYear}) vs Current Year (${yoySummary.currentYear})`
+        : `Monthly revenue — Prior Year (${resolvedPriorYear}) vs Current Year (${yoySummary.currentYear})`;
     }
     if (activeView === 'quarterly' && isOverlayActive && resolvedPriorYear && yoySummary.currentYear) {
       return `Quarterly revenue — Prior Year (${resolvedPriorYear}) vs Current Year (${yoySummary.currentYear})`;
@@ -2478,16 +2770,18 @@ export function MonthlyRevenueChart({
     }
     switch (activeView) {
       case 'yoy':
-        return 'Year-over-Year revenue comparison';
+        return isMomGrowthMode
+          ? 'Year-over-Year MoM growth rate (%)'
+          : 'Year-over-Year revenue comparison';
       case 'quarterly':
         return 'Quarterly revenue growth';
       case 'category':
         return 'Revenue category breakdown';
       case 'monthly':
       default:
-        return 'Monthly revenue trends';
+        return isMomGrowthMode ? 'Month-over-month revenue growth (%)' : 'Monthly revenue trends';
     }
-  }, [activeView, isOverlayActive, resolvedPriorYear, yoySummary.currentYear]);
+  }, [activeView, isMomGrowthMode, isOverlayActive, resolvedPriorYear, yoySummary.currentYear]);
 
   const chartSubtitle = useMemo(() => {
     const sourceSuffix = datasetName ? ` from ${datasetName}` : '';
@@ -2495,6 +2789,11 @@ export function MonthlyRevenueChart({
       return 'Automatically generated from revenue inflows in your uploaded ledger.';
     }
     if (showMonthlyYoYChart) {
+      if (isMomGrowthMode) {
+        return yoySummary.hasComparisonYear
+          ? `Month-over-previous-month percentage growth comparing Current Year (${yoySummary.currentYear}) against Prior Year (${yoySummary.previousYear})${sourceSuffix}.`
+          : `Month-over-previous-month percentage growth in ${yoySummary.currentYear}${sourceSuffix}.`;
+      }
       return yoySummary.hasComparisonYear
         ? `Side-by-side calendar months comparing Current Year (${yoySummary.currentYear}) against Prior Year (${yoySummary.previousYear})${sourceSuffix}.`
         : `Single-year ledger (${yoySummary.currentYear})${sourceSuffix}. Upload multi-year data to compare prior-year bars side by side.`;
@@ -2520,9 +2819,13 @@ export function MonthlyRevenueChart({
             }${sourceSuffix}.`;
       case 'monthly':
       default:
-        return `Gross inflows across ${monthlySummary.points.length} ${
-          monthlySummary.points.length === 1 ? 'month' : 'months'
-        }${sourceSuffix}. Hover any bar to inspect peak and anomaly annotations.`;
+        return isMomGrowthMode
+          ? `Percentage change over the previous month across ${monthlySummary.points.length} ${
+              monthlySummary.points.length === 1 ? 'month' : 'months'
+            }${sourceSuffix}. Hover any bar to inspect MoM velocity and revenue.`
+          : `Gross inflows across ${monthlySummary.points.length} ${
+              monthlySummary.points.length === 1 ? 'month' : 'months'
+            }${sourceSuffix}. Hover any bar to inspect peak and anomaly annotations.`;
     }
   }, [
     activeView,
@@ -2534,6 +2837,7 @@ export function MonthlyRevenueChart({
     categoryYoYSummary.previousYear,
     datasetName,
     hasRevenueData,
+    isMomGrowthMode,
     monthlySummary.points.length,
     quarterlySummary.points.length,
     quarterlyYoYSummary.currentYear,
@@ -2566,6 +2870,14 @@ export function MonthlyRevenueChart({
     : '';
 
   const getMonthlyBarFill = (entry: MonthlyRevenuePoint): string => {
+    if (isMomGrowthMode) {
+      if (entry.momDeltaPct === null) return 'var(--chart-bar-muted, #CBD5E1)';
+      if (entry.momDeltaPct < 0) return 'var(--chart-bar-neg, #DC2626)';
+      if (monthlySummary.bestGrowthMonth?.monthKey === entry.monthKey) {
+        return 'var(--chart-bar-pos-peak, #15803D)';
+      }
+      return 'var(--chart-bar-pos, #16A34A)';
+    }
     if (entry.isPeak) return 'var(--chart-bar-peak, #69306D)';
     if (entry.annotation?.kind === 'drop') return 'var(--chart-bar-muted, #D3BCC0)';
     if (entry.annotation?.kind === 'surge') return 'var(--chart-bar-surge, #0E103D)';
@@ -2673,6 +2985,26 @@ export function MonthlyRevenueChart({
     }
 
     if (activeView === 'monthly') {
+      if (isMomGrowthMode && activeMonthlyPoint) {
+        const momHeadline =
+          activeMonthlyPoint.momDeltaPct !== null
+            ? `${activeMonthlyPoint.fullLabel} — ${formatSignedPct(activeMonthlyPoint.momDeltaPct)} MoM`
+            : `${activeMonthlyPoint.fullLabel} — No prior-month baseline`;
+        return {
+          title: activeMonthlyPoint.annotation
+            ? `${activeMonthlyPoint.annotation.headline} (${
+                activeMonthlyPoint.momDeltaPct !== null
+                  ? formatSignedPct(activeMonthlyPoint.momDeltaPct)
+                  : 'Baseline'
+              })`
+            : momHeadline,
+          detail: `Revenue: ${activeMonthlyPoint.formattedRevenue} · ${activeMonthlyPoint.transactionCount} ${
+            activeMonthlyPoint.transactionCount === 1 ? 'inflow' : 'inflows'
+          }${
+            activeMonthlyPoint.annotation ? ` · ${activeMonthlyPoint.annotation.detail}` : ''
+          }`,
+        };
+      }
       if (activeMonthlyPoint?.annotation) {
         return {
           title: activeMonthlyPoint.annotation.headline,
@@ -2696,14 +3028,18 @@ export function MonthlyRevenueChart({
         };
       }
       return {
-        title:
-          monthlySummary.anomalies.length > 0
+        title: isMomGrowthMode
+          ? monthlySummary.bestGrowthMonth && monthlySummary.bestGrowthMonth.momDeltaPct !== null
+            ? `Fastest month-over-month gain: ${monthlySummary.bestGrowthMonth.fullLabel} (${formatSignedPct(monthlySummary.bestGrowthMonth.momDeltaPct)})`
+            : 'Hover a month to inspect MoM growth rates'
+          : monthlySummary.anomalies.length > 0
             ? `${monthlySummary.highlightedPoints.length} chart ${
                 monthlySummary.highlightedPoints.length === 1 ? 'annotation' : 'annotations'
               } detected`
             : 'Hover a month to inspect annotations',
-        detail:
-          'Hover over any bar or select a flagged month to highlight peaks and anomalies.',
+        detail: isMomGrowthMode
+          ? 'Positive bars indicate month-over-month expansion; negative bars indicate contraction against the prior month.'
+          : 'Hover over any bar or select a flagged month to highlight peaks and anomalies.',
       };
     }
 
@@ -2870,6 +3206,7 @@ export function MonthlyRevenueChart({
         aria-labelledby={activeTabId}
         className="fs-chart-card"
         data-view={activeView}
+        data-metric-mode={effectiveMetricMode}
         data-overlay={isOverlayActive ? 'prior-year' : 'none'}
         data-prior-year={isOverlayActive && resolvedPriorYear ? resolvedPriorYear : ''}
         data-testid="monthly-revenue-chart-panel"
@@ -2926,7 +3263,7 @@ export function MonthlyRevenueChart({
           </div>
         </div>
 
-        {/* Prior Year vs Current Year Overlay Controls */}
+        {/* Prior Year vs Current Year Overlay + Absolute / MoM Growth (%) Metric Controls */}
         {hasRevenueData ? (
           <div className="fs-chart-overlay-bar" data-testid="prior-year-overlay-bar">
             <div className="fs-chart-overlay-controls">
@@ -2987,6 +3324,43 @@ export function MonthlyRevenueChart({
                 </span>
               )}
             </div>
+
+            <div className="fs-chart-metric-wrap">
+              <span className="fs-chart-metric-label">Values</span>
+              <div
+                className="fs-chart-metric-toggle"
+                role="group"
+                aria-label="Revenue display metric"
+                data-testid="metric-mode-toggle"
+              >
+                {CHART_METRIC_OPTIONS.map((option) => {
+                  const isActive = effectiveMetricMode === option.id;
+                  const isDisabled = !supportsMomGrowth && option.id === 'mom_growth';
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      className={`fs-chart-metric-btn ${isActive ? 'is-active' : ''}`}
+                      aria-pressed={isActive}
+                      disabled={isDisabled}
+                      title={
+                        isDisabled
+                          ? 'MoM growth (%) is available in Monthly Trends and Year-over-Year views'
+                          : option.description
+                      }
+                      onClick={() => handleSelectMetricMode(option.id)}
+                      data-testid={
+                        option.id === 'absolute'
+                          ? 'metric-mode-absolute'
+                          : 'metric-mode-mom-growth'
+                      }
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         ) : null}
 
@@ -2995,73 +3369,162 @@ export function MonthlyRevenueChart({
             {/* View-specific KPI Summary Strip */}
             {activeView === 'monthly' && !showMonthlyYoYChart ? (
               <div className="fs-chart-stats" data-testid="monthly-revenue-summary">
-                <div className="fs-chart-stat">
-                  <span className="fs-chart-stat-label">Total revenue</span>
-                  <span className="fs-chart-stat-value" data-testid="monthly-revenue-total">
-                    {formatMoneyMinor(monthlySummary.totalRevenueMinor)}
-                  </span>
-                </div>
-                <span className="fs-chart-stat-sep" aria-hidden="true">
-                  ·
-                </span>
-                <div className="fs-chart-stat">
-                  <span className="fs-chart-stat-label">Monthly avg</span>
-                  <span className="fs-chart-stat-value" data-testid="monthly-revenue-avg">
-                    {formatMoneyMinor(monthlySummary.averageMonthlyMinor)}
-                  </span>
-                </div>
-                {monthlySummary.peakMonth ? (
+                {isMomGrowthMode ? (
                   <>
+                    <div className="fs-chart-stat">
+                      <span className="fs-chart-stat-label">Avg MoM growth</span>
+                      <span className="fs-chart-stat-value" data-testid="monthly-mom-avg">
+                        {monthlySummary.avgMomGrowthPct !== null
+                          ? formatSignedPct(monthlySummary.avgMomGrowthPct)
+                          : 'N/A'}
+                      </span>
+                    </div>
                     <span className="fs-chart-stat-sep" aria-hidden="true">
                       ·
                     </span>
                     <div className="fs-chart-stat">
-                      <span className="fs-chart-stat-label">Peak month</span>
-                      <span className="fs-chart-stat-value" data-testid="monthly-revenue-peak">
-                        {monthlySummary.peakMonth.label} ({monthlySummary.peakMonth.formattedRevenue})
+                      <span className="fs-chart-stat-label">Latest MoM</span>
+                      <span className="fs-chart-stat-value" data-testid="monthly-mom-latest">
+                        {monthlySummary.latestMomGrowthPct !== null
+                          ? formatSignedPct(monthlySummary.latestMomGrowthPct)
+                          : 'N/A'}
                       </span>
                     </div>
+                    {monthlySummary.bestGrowthMonth &&
+                    monthlySummary.bestGrowthMonth.momDeltaPct !== null ? (
+                      <>
+                        <span className="fs-chart-stat-sep" aria-hidden="true">
+                          ·
+                        </span>
+                        <div className="fs-chart-stat">
+                          <span className="fs-chart-stat-label">Best MoM gain</span>
+                          <span className="fs-chart-stat-value" data-testid="monthly-mom-best">
+                            {monthlySummary.bestGrowthMonth.label} (
+                            {formatSignedPct(monthlySummary.bestGrowthMonth.momDeltaPct)})
+                          </span>
+                        </div>
+                      </>
+                    ) : null}
                   </>
-                ) : null}
+                ) : (
+                  <>
+                    <div className="fs-chart-stat">
+                      <span className="fs-chart-stat-label">Total revenue</span>
+                      <span className="fs-chart-stat-value" data-testid="monthly-revenue-total">
+                        {formatMoneyMinor(monthlySummary.totalRevenueMinor)}
+                      </span>
+                    </div>
+                    <span className="fs-chart-stat-sep" aria-hidden="true">
+                      ·
+                    </span>
+                    <div className="fs-chart-stat">
+                      <span className="fs-chart-stat-label">Monthly avg</span>
+                      <span className="fs-chart-stat-value" data-testid="monthly-revenue-avg">
+                        {formatMoneyMinor(monthlySummary.averageMonthlyMinor)}
+                      </span>
+                    </div>
+                    {monthlySummary.peakMonth ? (
+                      <>
+                        <span className="fs-chart-stat-sep" aria-hidden="true">
+                          ·
+                        </span>
+                        <div className="fs-chart-stat">
+                          <span className="fs-chart-stat-label">Peak month</span>
+                          <span className="fs-chart-stat-value" data-testid="monthly-revenue-peak">
+                            {monthlySummary.peakMonth.label} (
+                            {monthlySummary.peakMonth.formattedRevenue})
+                          </span>
+                        </div>
+                      </>
+                    ) : null}
+                  </>
+                )}
               </div>
             ) : null}
 
             {showMonthlyYoYChart ? (
               <div className="fs-chart-stats" data-testid="yoy-revenue-summary">
-                <div className="fs-chart-stat">
-                  <span className="fs-chart-stat-label">{yoySummary.currentYear} total</span>
-                  <span className="fs-chart-stat-value" data-testid="yoy-current-total">
-                    {formatMoneyMinor(yoySummary.currentYearTotalMinor)}
-                  </span>
-                </div>
-                <span className="fs-chart-stat-sep" aria-hidden="true">
-                  ·
-                </span>
-                <div className="fs-chart-stat">
-                  <span className="fs-chart-stat-label">
-                    {yoySummary.previousYear ? `${yoySummary.previousYear} total` : 'Prior year'}
-                  </span>
-                  <span className="fs-chart-stat-value" data-testid="yoy-previous-total">
-                    {yoySummary.hasComparisonYear
-                      ? formatMoneyMinor(yoySummary.previousYearTotalMinor)
-                      : 'No prior-year data'}
-                  </span>
-                </div>
-                {yoySummary.overallYoYDeltaPct !== null &&
-                yoySummary.overallYoYDeltaMinor !== null ? (
+                {isMomGrowthMode ? (
                   <>
+                    <div className="fs-chart-stat">
+                      <span className="fs-chart-stat-label">
+                        {yoySummary.currentYear} avg MoM
+                      </span>
+                      <span className="fs-chart-stat-value" data-testid="yoy-current-mom-avg">
+                        {yoySummary.avgCurrentMomPct !== null
+                          ? formatSignedPct(yoySummary.avgCurrentMomPct)
+                          : 'N/A'}
+                      </span>
+                    </div>
+                    {yoySummary.hasComparisonYear ? (
+                      <>
+                        <span className="fs-chart-stat-sep" aria-hidden="true">
+                          ·
+                        </span>
+                        <div className="fs-chart-stat">
+                          <span className="fs-chart-stat-label">
+                            {yoySummary.previousYear} avg MoM
+                          </span>
+                          <span className="fs-chart-stat-value" data-testid="yoy-previous-mom-avg">
+                            {yoySummary.avgPreviousMomPct !== null
+                              ? formatSignedPct(yoySummary.avgPreviousMomPct)
+                              : 'N/A'}
+                          </span>
+                        </div>
+                      </>
+                    ) : null}
+                    {yoySummary.overallYoYDeltaPct !== null ? (
+                      <>
+                        <span className="fs-chart-stat-sep" aria-hidden="true">
+                          ·
+                        </span>
+                        <div className="fs-chart-stat">
+                          <span className="fs-chart-stat-label">Overall YoY</span>
+                          <span className="fs-chart-stat-value" data-testid="yoy-overall-delta">
+                            {formatSignedPct(yoySummary.overallYoYDeltaPct)}
+                          </span>
+                        </div>
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <div className="fs-chart-stat">
+                      <span className="fs-chart-stat-label">{yoySummary.currentYear} total</span>
+                      <span className="fs-chart-stat-value" data-testid="yoy-current-total">
+                        {formatMoneyMinor(yoySummary.currentYearTotalMinor)}
+                      </span>
+                    </div>
                     <span className="fs-chart-stat-sep" aria-hidden="true">
                       ·
                     </span>
                     <div className="fs-chart-stat">
-                      <span className="fs-chart-stat-label">YoY change</span>
-                      <span className="fs-chart-stat-value" data-testid="yoy-overall-delta">
-                        {formatSignedPct(yoySummary.overallYoYDeltaPct)} (
-                        {formatSignedMoneyMinor(yoySummary.overallYoYDeltaMinor)})
+                      <span className="fs-chart-stat-label">
+                        {yoySummary.previousYear ? `${yoySummary.previousYear} total` : 'Prior year'}
+                      </span>
+                      <span className="fs-chart-stat-value" data-testid="yoy-previous-total">
+                        {yoySummary.hasComparisonYear
+                          ? formatMoneyMinor(yoySummary.previousYearTotalMinor)
+                          : 'No prior-year data'}
                       </span>
                     </div>
+                    {yoySummary.overallYoYDeltaPct !== null &&
+                    yoySummary.overallYoYDeltaMinor !== null ? (
+                      <>
+                        <span className="fs-chart-stat-sep" aria-hidden="true">
+                          ·
+                        </span>
+                        <div className="fs-chart-stat">
+                          <span className="fs-chart-stat-label">YoY change</span>
+                          <span className="fs-chart-stat-value" data-testid="yoy-overall-delta">
+                            {formatSignedPct(yoySummary.overallYoYDeltaPct)} (
+                            {formatSignedMoneyMinor(yoySummary.overallYoYDeltaMinor)})
+                          </span>
+                        </div>
+                      </>
+                    ) : null}
                   </>
-                ) : null}
+                )}
               </div>
             ) : null}
 
@@ -3290,256 +3753,360 @@ export function MonthlyRevenueChart({
               data-testid="monthly-revenue-bar-container"
             >
               {activeView === 'monthly' && !showMonthlyYoYChart ? (
-                <ResponsiveContainer width="100%" height={height}>
-                  <BarChart
-                    data={[...monthlySummary.points]}
-                    margin={{ top: 24, right: 16, left: 4, bottom: 4 }}
-                    onMouseMove={handleMonthlyMouseMove}
-                    onMouseLeave={handleMouseLeave}
-                  >
-                    <CartesianGrid stroke="var(--chart-grid, #D3BCC0)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis
-                      dataKey="label"
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{
-                        fill: 'var(--chart-axis, #0E103D)',
-                        fontSize: 12,
-                        fontFamily: 'JetBrains Mono, monospace',
-                      }}
-                      dy={6}
-                    />
-                    <YAxis
-                      axisLine={false}
-                      tickLine={false}
-                      width={64}
-                      tickFormatter={(val: number) =>
-                        formatCompactAxisCurrency(val, currencySymbol)
-                      }
-                      tick={{
-                        fill: 'var(--chart-axis, #0E103D)',
-                        fontSize: 12,
-                        fontFamily: 'JetBrains Mono, monospace',
-                      }}
-                    />
-                    <Tooltip
-                      cursor={{ fill: 'var(--chart-cursor, rgba(242, 215, 238, 0.55))' }}
-                      content={<RevenueTooltip />}
-                    />
-                    {monthlySummary.averageMonthly > 0 ? (
-                      <ReferenceLine
-                        y={monthlySummary.averageMonthly}
-                        stroke="var(--chart-ref, #69306D)"
-                        strokeDasharray="4 4"
-                        strokeOpacity={0.65}
-                        label={{
-                          value: `Avg ${formatCompactAxisCurrency(monthlySummary.averageMonthly, currencySymbol)}`,
-                          position: 'insideTopRight',
-                          fill: 'var(--chart-ref, #69306D)',
-                          fontSize: 11,
-                          fontFamily: 'JetBrains Mono, monospace',
-                        }}
-                      />
-                    ) : null}
-                    {activeMonthlyPoint ? (
-                      <ReferenceLine
-                        x={activeMonthlyPoint.label}
-                        stroke="var(--chart-ref, #69306D)"
-                        strokeDasharray="2 2"
-                        strokeOpacity={0.65}
-                      />
-                    ) : null}
-                    <Bar
-                      dataKey="revenue"
-                      name="Monthly revenue"
-                      radius={[6, 6, 0, 0]}
-                      maxBarSize={52}
-                      onMouseEnter={handleMonthlyBarEnter}
+                isMomGrowthMode && !monthlySummary.hasMomGrowthData ? (
+                  <div className="fs-chart-empty" data-testid="monthly-mom-empty">
+                    <span className="fs-empty-title">Not enough months for MoM growth</span>
+                    <span className="fs-empty-copy">
+                      At least two consecutive months with prior-month revenue are needed to plot
+                      percentage-over-previous-month growth rates.
+                    </span>
+                    <Button
+                      variant="secondary"
+                      onClick={() => handleSelectMetricMode('absolute')}
+                    >
+                      Switch to Absolute
+                    </Button>
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height={height}>
+                    <BarChart
+                      data={[...monthlySummary.points]}
+                      margin={{ top: 24, right: 16, left: 4, bottom: 4 }}
+                      onMouseMove={handleMonthlyMouseMove}
                       onMouseLeave={handleMouseLeave}
                     >
-                      {monthlySummary.points.map((entry) => {
-                        const isHovered = activeMonthlyPoint?.monthKey === entry.monthKey;
-                        const isDrop = entry.annotation?.kind === 'drop';
-                        return (
-                          <Cell
-                            key={entry.monthKey}
-                            fill={getMonthlyBarFill(entry)}
-                            stroke={
-                              isHovered
-                                ? 'var(--chart-bar-hover-stroke, #0E103D)'
-                                : isDrop
-                                  ? 'var(--chart-bar-muted-stroke, #69306D)'
-                                  : 'transparent'
-                            }
-                            strokeWidth={isHovered ? 2 : isDrop ? 1.5 : 0}
-                            fillOpacity={activeMonthlyPoint && !isHovered ? 0.65 : 1}
-                          />
-                        );
-                      })}
-                    </Bar>
-                    {activeMonthlyPoint?.annotation ? (
-                      <ReferenceDot
-                        x={activeMonthlyPoint.label}
-                        y={activeMonthlyPoint.revenue}
-                        r={6}
-                        fill={
-                          activeMonthlyPoint.annotation.kind === 'drop'
-                            ? 'var(--chart-bar-surge, #0E103D)'
-                            : 'var(--chart-bar-peak, #69306D)'
-                        }
-                        stroke="var(--chart-dot-stroke, #FFFFFF)"
-                        strokeWidth={2}
-                        label={{
-                          value: `${activeMonthlyPoint.annotation.shortLabel}: ${activeMonthlyPoint.formattedRevenue}`,
-                          position: 'top',
-                          fill: 'var(--chart-dot-label, #0E103D)',
-                          fontSize: 11.5,
-                          fontWeight: 700,
+                      <CartesianGrid
+                        stroke="var(--chart-grid, #D3BCC0)"
+                        strokeDasharray="3 3"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="label"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{
+                          fill: 'var(--chart-axis, #0E103D)',
+                          fontSize: 12,
                           fontFamily: 'JetBrains Mono, monospace',
-                          offset: 10,
+                        }}
+                        dy={6}
+                      />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        width={64}
+                        tickFormatter={(val: number) =>
+                          isMomGrowthMode
+                            ? formatCompactAxisPercent(val)
+                            : formatCompactAxisCurrency(val, currencySymbol)
+                        }
+                        tick={{
+                          fill: 'var(--chart-axis, #0E103D)',
+                          fontSize: 12,
+                          fontFamily: 'JetBrains Mono, monospace',
                         }}
                       />
-                    ) : null}
-                  </BarChart>
-                </ResponsiveContainer>
+                      <Tooltip
+                        cursor={{ fill: 'var(--chart-cursor, rgba(242, 215, 238, 0.55))' }}
+                        content={<RevenueTooltip metricMode={effectiveMetricMode} />}
+                      />
+                      {isMomGrowthMode ? (
+                        <ReferenceLine
+                          y={0}
+                          stroke="var(--chart-zero-line, #64748B)"
+                          strokeWidth={1.25}
+                        />
+                      ) : null}
+                      {isMomGrowthMode && monthlySummary.avgMomGrowthPct !== null ? (
+                        <ReferenceLine
+                          y={monthlySummary.avgMomGrowthPct}
+                          stroke="var(--chart-ref, #69306D)"
+                          strokeDasharray="4 4"
+                          strokeOpacity={0.65}
+                          label={{
+                            value: `Avg ${formatSignedPct(monthlySummary.avgMomGrowthPct)}`,
+                            position: 'insideTopRight',
+                            fill: 'var(--chart-ref, #69306D)',
+                            fontSize: 11,
+                            fontFamily: 'JetBrains Mono, monospace',
+                          }}
+                        />
+                      ) : null}
+                      {!isMomGrowthMode && monthlySummary.averageMonthly > 0 ? (
+                        <ReferenceLine
+                          y={monthlySummary.averageMonthly}
+                          stroke="var(--chart-ref, #69306D)"
+                          strokeDasharray="4 4"
+                          strokeOpacity={0.65}
+                          label={{
+                            value: `Avg ${formatCompactAxisCurrency(monthlySummary.averageMonthly, currencySymbol)}`,
+                            position: 'insideTopRight',
+                            fill: 'var(--chart-ref, #69306D)',
+                            fontSize: 11,
+                            fontFamily: 'JetBrains Mono, monospace',
+                          }}
+                        />
+                      ) : null}
+                      {activeMonthlyPoint ? (
+                        <ReferenceLine
+                          x={activeMonthlyPoint.label}
+                          stroke="var(--chart-ref, #69306D)"
+                          strokeDasharray="2 2"
+                          strokeOpacity={0.65}
+                        />
+                      ) : null}
+                      <Bar
+                        dataKey={isMomGrowthMode ? 'momDeltaPct' : 'revenue'}
+                        name={isMomGrowthMode ? 'MoM growth (%)' : 'Monthly revenue'}
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={52}
+                        onMouseEnter={handleMonthlyBarEnter}
+                        onMouseLeave={handleMouseLeave}
+                      >
+                        {monthlySummary.points.map((entry) => {
+                          const isHovered = activeMonthlyPoint?.monthKey === entry.monthKey;
+                          const isDrop = !isMomGrowthMode && entry.annotation?.kind === 'drop';
+                          return (
+                            <Cell
+                              key={entry.monthKey}
+                              fill={getMonthlyBarFill(entry)}
+                              stroke={
+                                isHovered
+                                  ? 'var(--chart-bar-hover-stroke, #0E103D)'
+                                  : isDrop
+                                    ? 'var(--chart-bar-muted-stroke, #69306D)'
+                                    : 'transparent'
+                              }
+                              strokeWidth={isHovered ? 2 : isDrop ? 1.5 : 0}
+                              fillOpacity={activeMonthlyPoint && !isHovered ? 0.65 : 1}
+                            />
+                          );
+                        })}
+                      </Bar>
+                      {activeMonthlyPoint?.annotation &&
+                      (!isMomGrowthMode || activeMonthlyPoint.momDeltaPct !== null) ? (
+                        <ReferenceDot
+                          x={activeMonthlyPoint.label}
+                          y={
+                            isMomGrowthMode
+                              ? (activeMonthlyPoint.momDeltaPct ?? 0)
+                              : activeMonthlyPoint.revenue
+                          }
+                          r={6}
+                          fill={
+                            isMomGrowthMode
+                              ? (activeMonthlyPoint.momDeltaPct ?? 0) < 0
+                                ? 'var(--chart-bar-neg, #DC2626)'
+                                : 'var(--chart-bar-pos-peak, #15803D)'
+                              : activeMonthlyPoint.annotation.kind === 'drop'
+                                ? 'var(--chart-bar-surge, #0E103D)'
+                                : 'var(--chart-bar-peak, #69306D)'
+                          }
+                          stroke="var(--chart-dot-stroke, #FFFFFF)"
+                          strokeWidth={2}
+                          label={{
+                            value: isMomGrowthMode
+                              ? `${activeMonthlyPoint.annotation.shortLabel}: ${formatSignedPct(activeMonthlyPoint.momDeltaPct ?? 0)}`
+                              : `${activeMonthlyPoint.annotation.shortLabel}: ${activeMonthlyPoint.formattedRevenue}`,
+                            position:
+                              isMomGrowthMode && (activeMonthlyPoint.momDeltaPct ?? 0) < 0
+                                ? 'bottom'
+                                : 'top',
+                            fill: 'var(--chart-dot-label, #0E103D)',
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            fontFamily: 'JetBrains Mono, monospace',
+                            offset: 10,
+                          }}
+                        />
+                      ) : null}
+                    </BarChart>
+                  </ResponsiveContainer>
+                )
               ) : null}
 
               {showMonthlyYoYChart ? (
-                <ResponsiveContainer width="100%" height={height}>
-                  <BarChart
-                    data={[...yoySummary.points]}
-                    margin={{ top: 24, right: 16, left: 4, bottom: 4 }}
-                    onMouseMove={handleYoYMouseMove}
-                    onMouseLeave={handleMouseLeave}
-                    barGap={3}
-                  >
-                    <CartesianGrid stroke="var(--chart-grid, #D3BCC0)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis
-                      dataKey="label"
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{
-                        fill: 'var(--chart-axis, #0E103D)',
-                        fontSize: 12,
-                        fontFamily: 'JetBrains Mono, monospace',
-                      }}
-                      dy={6}
-                    />
-                    <YAxis
-                      axisLine={false}
-                      tickLine={false}
-                      width={64}
-                      tickFormatter={(val: number) =>
-                        formatCompactAxisCurrency(val, currencySymbol)
-                      }
-                      tick={{
-                        fill: 'var(--chart-axis, #0E103D)',
-                        fontSize: 12,
-                        fontFamily: 'JetBrains Mono, monospace',
-                      }}
-                    />
-                    <Tooltip
-                      cursor={{ fill: 'var(--chart-cursor, rgba(242, 215, 238, 0.55))' }}
-                      content={
-                        <YearOverYearTooltip
-                          currentYear={yoySummary.currentYear}
-                          previousYear={yoySummary.previousYear}
-                        />
-                      }
-                    />
-                    {activeYoYPoint ? (
-                      <ReferenceLine
-                        x={activeYoYPoint.label}
-                        stroke="var(--chart-ref, #69306D)"
-                        strokeDasharray="2 2"
-                        strokeOpacity={0.65}
+                isMomGrowthMode && !yoySummary.hasMomGrowthData ? (
+                  <div className="fs-chart-empty" data-testid="yoy-mom-empty">
+                    <span className="fs-empty-title">Not enough months for MoM growth</span>
+                    <span className="fs-empty-copy">
+                      At least two consecutive months with prior-month revenue are needed to compare
+                      month-over-month growth rates.
+                    </span>
+                    <Button
+                      variant="secondary"
+                      onClick={() => handleSelectMetricMode('absolute')}
+                    >
+                      Switch to Absolute
+                    </Button>
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height={height}>
+                    <BarChart
+                      data={[...yoySummary.points]}
+                      margin={{ top: 24, right: 16, left: 4, bottom: 4 }}
+                      onMouseMove={handleYoYMouseMove}
+                      onMouseLeave={handleMouseLeave}
+                      barGap={3}
+                    >
+                      <CartesianGrid
+                        stroke="var(--chart-grid, #D3BCC0)"
+                        strokeDasharray="3 3"
+                        vertical={false}
                       />
-                    ) : null}
-                    {yoySummary.hasComparisonYear ? (
+                      <XAxis
+                        dataKey="label"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{
+                          fill: 'var(--chart-axis, #0E103D)',
+                          fontSize: 12,
+                          fontFamily: 'JetBrains Mono, monospace',
+                        }}
+                        dy={6}
+                      />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        width={64}
+                        tickFormatter={(val: number) =>
+                          isMomGrowthMode
+                            ? formatCompactAxisPercent(val)
+                            : formatCompactAxisCurrency(val, currencySymbol)
+                        }
+                        tick={{
+                          fill: 'var(--chart-axis, #0E103D)',
+                          fontSize: 12,
+                          fontFamily: 'JetBrains Mono, monospace',
+                        }}
+                      />
+                      <Tooltip
+                        cursor={{ fill: 'var(--chart-cursor, rgba(242, 215, 238, 0.55))' }}
+                        content={
+                          <YearOverYearTooltip
+                            currentYear={yoySummary.currentYear}
+                            previousYear={yoySummary.previousYear}
+                            metricMode={effectiveMetricMode}
+                          />
+                        }
+                      />
+                      {isMomGrowthMode ? (
+                        <ReferenceLine
+                          y={0}
+                          stroke="var(--chart-zero-line, #64748B)"
+                          strokeWidth={1.25}
+                        />
+                      ) : null}
+                      {activeYoYPoint ? (
+                        <ReferenceLine
+                          x={activeYoYPoint.label}
+                          stroke="var(--chart-ref, #69306D)"
+                          strokeDasharray="2 2"
+                          strokeOpacity={0.65}
+                        />
+                      ) : null}
+                      {yoySummary.hasComparisonYear ? (
+                        <Bar
+                          dataKey={isMomGrowthMode ? 'previousMomDeltaPct' : 'previousRevenue'}
+                          name={
+                            isMomGrowthMode
+                              ? `Prior Year (${yoySummary.previousYear}) MoM %`
+                              : `Prior Year (${yoySummary.previousYear})`
+                          }
+                          radius={[5, 5, 0, 0]}
+                          maxBarSize={32}
+                          onMouseEnter={handleMonthlyBarEnter}
+                          onMouseLeave={handleMouseLeave}
+                        >
+                          {yoySummary.points.map((entry) => {
+                            const isHovered = activeYoYPoint?.monthKey === entry.monthKey;
+                            return (
+                              <Cell
+                                key={`prev-${entry.monthKey}`}
+                                fill="var(--chart-bar-prior, #D3BCC0)"
+                                stroke={
+                                  isHovered
+                                    ? 'var(--chart-bar-hover-stroke, #0E103D)'
+                                    : 'var(--chart-bar-prior-stroke, #A5668B)'
+                                }
+                                strokeWidth={isHovered ? 1.8 : 1.2}
+                                fillOpacity={activeYoYPoint && !isHovered ? 0.6 : 1}
+                              />
+                            );
+                          })}
+                        </Bar>
+                      ) : null}
                       <Bar
-                        dataKey="previousRevenue"
-                        name={`Prior Year (${yoySummary.previousYear})`}
+                        dataKey={isMomGrowthMode ? 'currentMomDeltaPct' : 'currentRevenue'}
+                        name={
+                          isMomGrowthMode
+                            ? `Current Year (${yoySummary.currentYear ?? ''}) MoM %`
+                            : `Current Year (${yoySummary.currentYear ?? ''})`
+                        }
                         radius={[5, 5, 0, 0]}
-                        maxBarSize={32}
+                        maxBarSize={yoySummary.hasComparisonYear ? 32 : 52}
                         onMouseEnter={handleMonthlyBarEnter}
                         onMouseLeave={handleMouseLeave}
                       >
                         {yoySummary.points.map((entry) => {
                           const isHovered = activeYoYPoint?.monthKey === entry.monthKey;
+                          const fill = isMomGrowthMode
+                            ? entry.currentMomDeltaPct === null
+                              ? 'var(--chart-bar-muted, #CBD5E1)'
+                              : entry.currentMomDeltaPct < 0
+                                ? 'var(--chart-bar-neg, #DC2626)'
+                                : 'var(--chart-bar-pos, #16A34A)'
+                            : entry.isPeak
+                              ? 'var(--chart-bar-peak, #69306D)'
+                              : entry.annotation?.kind === 'surge'
+                                ? 'var(--chart-bar-surge, #0E103D)'
+                                : entry.annotation?.kind === 'drop'
+                                  ? 'var(--chart-bar-standard, #A5668B)'
+                                  : 'var(--chart-bar-peak, #69306D)';
                           return (
                             <Cell
-                              key={`prev-${entry.monthKey}`}
-                              fill="var(--chart-bar-prior, #D3BCC0)"
+                              key={`cur-${entry.monthKey}`}
+                              fill={fill}
                               stroke={
                                 isHovered
                                   ? 'var(--chart-bar-hover-stroke, #0E103D)'
-                                  : 'var(--chart-bar-prior-stroke, #A5668B)'
+                                  : 'transparent'
                               }
-                              strokeWidth={isHovered ? 1.8 : 1.2}
-                              fillOpacity={activeYoYPoint && !isHovered ? 0.6 : 1}
+                              strokeWidth={isHovered ? 2 : 0}
+                              fillOpacity={activeYoYPoint && !isHovered ? 0.65 : 1}
                             />
                           );
                         })}
                       </Bar>
-                    ) : null}
-                    <Bar
-                      dataKey="currentRevenue"
-                      name={`Current Year (${yoySummary.currentYear ?? ''})`}
-                      radius={[5, 5, 0, 0]}
-                      maxBarSize={yoySummary.hasComparisonYear ? 32 : 52}
-                      onMouseEnter={handleMonthlyBarEnter}
-                      onMouseLeave={handleMouseLeave}
-                    >
-                      {yoySummary.points.map((entry) => {
-                        const isHovered = activeYoYPoint?.monthKey === entry.monthKey;
-                        const fill = entry.isPeak
-                          ? 'var(--chart-bar-peak, #69306D)'
-                          : entry.annotation?.kind === 'surge'
-                            ? 'var(--chart-bar-surge, #0E103D)'
-                            : entry.annotation?.kind === 'drop'
-                              ? 'var(--chart-bar-standard, #A5668B)'
-                              : 'var(--chart-bar-peak, #69306D)';
-                        return (
-                          <Cell
-                            key={`cur-${entry.monthKey}`}
-                            fill={fill}
-                            stroke={
-                              isHovered ? 'var(--chart-bar-hover-stroke, #0E103D)' : 'transparent'
-                            }
-                            strokeWidth={isHovered ? 2 : 0}
-                            fillOpacity={activeYoYPoint && !isHovered ? 0.65 : 1}
-                          />
-                        );
-                      })}
-                    </Bar>
-                    {activeYoYPoint?.annotation ? (
-                      <ReferenceDot
-                        x={activeYoYPoint.label}
-                        y={Math.max(activeYoYPoint.currentRevenue, activeYoYPoint.previousRevenue)}
-                        r={6}
-                        fill={
-                          activeYoYPoint.annotation.kind === 'drop'
-                            ? 'var(--chart-bar-surge, #0E103D)'
-                            : 'var(--chart-bar-peak, #69306D)'
-                        }
-                        stroke="var(--chart-dot-stroke, #FFFFFF)"
-                        strokeWidth={2}
-                        label={{
-                          value:
-                            activeYoYPoint.yoyDeltaPct !== null
-                              ? `${activeYoYPoint.annotation.shortLabel}: ${formatSignedPct(activeYoYPoint.yoyDeltaPct)}`
-                              : `${activeYoYPoint.annotation.shortLabel}: ${activeYoYPoint.formattedCurrent}`,
-                          position: 'top',
-                          fill: 'var(--chart-dot-label, #0E103D)',
-                          fontSize: 11.5,
-                          fontWeight: 700,
-                          fontFamily: 'JetBrains Mono, monospace',
-                          offset: 10,
-                        }}
-                      />
-                    ) : null}
-                  </BarChart>
-                </ResponsiveContainer>
+                      {activeYoYPoint?.annotation && !isMomGrowthMode ? (
+                        <ReferenceDot
+                          x={activeYoYPoint.label}
+                          y={Math.max(activeYoYPoint.currentRevenue, activeYoYPoint.previousRevenue)}
+                          r={6}
+                          fill={
+                            activeYoYPoint.annotation.kind === 'drop'
+                              ? 'var(--chart-bar-surge, #0E103D)'
+                              : 'var(--chart-bar-peak, #69306D)'
+                          }
+                          stroke="var(--chart-dot-stroke, #FFFFFF)"
+                          strokeWidth={2}
+                          label={{
+                            value:
+                              activeYoYPoint.yoyDeltaPct !== null
+                                ? `${activeYoYPoint.annotation.shortLabel}: ${formatSignedPct(activeYoYPoint.yoyDeltaPct)}`
+                                : `${activeYoYPoint.annotation.shortLabel}: ${activeYoYPoint.formattedCurrent}`,
+                            position: 'top',
+                            fill: 'var(--chart-dot-label, #0E103D)',
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            fontFamily: 'JetBrains Mono, monospace',
+                            offset: 10,
+                          }}
+                        />
+                      ) : null}
+                    </BarChart>
+                  </ResponsiveContainer>
+                )
               ) : null}
 
               {activeView === 'quarterly' && !showQuarterlyYoYChart ? (
@@ -4065,34 +4632,53 @@ export function MonthlyRevenueChart({
               ) : null}
 
               {activeView === 'monthly' && !showMonthlyYoYChart ? (
-                <div className="fs-chart-legend-items">
-                  <span className="fs-chart-legend-item">
-                    <span
-                      className="fs-chart-swatch"
-                      style={{ background: 'var(--chart-bar-peak, #69306D)' }}
-                    />
-                    <span>Peak month</span>
-                  </span>
-                  <span className="fs-chart-legend-item">
-                    <span
-                      className="fs-chart-swatch"
-                      style={{ background: 'var(--chart-bar-standard, #A5668B)' }}
-                    />
-                    <span>Standard month</span>
-                  </span>
-                  {monthlySummary.anomalies.length > 0 ? (
+                isMomGrowthMode ? (
+                  <div className="fs-chart-legend-items" data-testid="monthly-mom-legend">
                     <span className="fs-chart-legend-item">
                       <span
                         className="fs-chart-swatch"
-                        style={{
-                          background: 'var(--chart-bar-muted, #D3BCC0)',
-                          border: '1.5px solid var(--chart-bar-muted-stroke, #69306D)',
-                        }}
+                        style={{ background: 'var(--chart-bar-pos, #16A34A)' }}
                       />
-                      <span>Anomaly ({monthlySummary.anomalies.length})</span>
+                      <span>Positive MoM growth</span>
                     </span>
-                  ) : null}
-                </div>
+                    <span className="fs-chart-legend-item">
+                      <span
+                        className="fs-chart-swatch"
+                        style={{ background: 'var(--chart-bar-neg, #DC2626)' }}
+                      />
+                      <span>Negative MoM growth</span>
+                    </span>
+                  </div>
+                ) : (
+                  <div className="fs-chart-legend-items">
+                    <span className="fs-chart-legend-item">
+                      <span
+                        className="fs-chart-swatch"
+                        style={{ background: 'var(--chart-bar-peak, #69306D)' }}
+                      />
+                      <span>Peak month</span>
+                    </span>
+                    <span className="fs-chart-legend-item">
+                      <span
+                        className="fs-chart-swatch"
+                        style={{ background: 'var(--chart-bar-standard, #A5668B)' }}
+                      />
+                      <span>Standard month</span>
+                    </span>
+                    {monthlySummary.anomalies.length > 0 ? (
+                      <span className="fs-chart-legend-item">
+                        <span
+                          className="fs-chart-swatch"
+                          style={{
+                            background: 'var(--chart-bar-muted, #D3BCC0)',
+                            border: '1.5px solid var(--chart-bar-muted-stroke, #69306D)',
+                          }}
+                        />
+                        <span>Anomaly ({monthlySummary.anomalies.length})</span>
+                      </span>
+                    ) : null}
+                  </div>
+                )
               ) : null}
 
               {activeView === 'quarterly' && !showQuarterlyYoYChart ? (

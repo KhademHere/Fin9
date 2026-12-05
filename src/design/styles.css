@@ -104,6 +104,10 @@
   --chart-bar-hover-stroke: #0f172a;
   --chart-dot-stroke: #ffffff;
   --chart-dot-label: #0f172a;
+  --chart-bar-pos: #16a34a;
+  --chart-bar-pos-peak: #15803d;
+  --chart-bar-neg: #dc2626;
+  --chart-zero-line: #64748b;
 
   /* Table Row States */
   --table-row-even: #f8fafc;
@@ -260,6 +264,10 @@
   --chart-bar-hover-stroke: #f1f5f9;
   --chart-dot-stroke: #161b26;
   --chart-dot-label: #f1f5f9;
+  --chart-bar-pos: #4ade80;
+  --chart-bar-pos-peak: #86efac;
+  --chart-bar-neg: #f87171;
+  --chart-zero-line: #94a3b8;
 
   /* Table Row States */
   --table-row-even: rgba(255, 255, 255, 0.02);
@@ -2329,6 +2337,67 @@ body.show-dev-bar #chnav {
   font-size: 13px;
   color: var(--text-secondary);
   line-height: 1.45;
+}
+
+.fs-chart-metric-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fs-chart-metric-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.fs-chart-metric-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-subtle);
+}
+
+.fs-chart-metric-btn {
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background-color 150ms var(--ease-snappy),
+    color 150ms var(--ease-snappy),
+    border-color 150ms var(--ease-snappy);
+}
+
+.fs-chart-metric-btn:hover:not(:disabled):not(.is-active) {
+  color: var(--text-primary);
+}
+
+.fs-chart-metric-btn.is-active,
+.fs-chart-metric-btn[aria-pressed='true'] {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.fs-chart-metric-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 
 /* Clean Unboxed Metric Summary Strip */

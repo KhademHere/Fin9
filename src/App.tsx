@@ -11,6 +11,7 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import {
   MonthlyRevenueChart,
   type RevenueChartViewMode,
+  type RevenueMetricMode,
 } from './components/MonthlyRevenueChart';
 import { NaturalLanguageQueryBar } from './components/NaturalLanguageQueryBar';
 import { ThemeToggle } from './components/ThemeToggle';
@@ -38,6 +39,7 @@ export default function App() {
   const [datasetName, setDatasetName] = useState<string | undefined>(undefined);
   const [processed, setProcessed] = useState(false);
   const [chartViewMode, setChartViewMode] = useState<RevenueChartViewMode>('monthly');
+  const [chartMetricMode, setChartMetricMode] = useState<RevenueMetricMode>('absolute');
   const [priorYearOverlay, setPriorYearOverlay] = useState(false);
   const [selectedPriorYear, setSelectedPriorYear] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<WorkspaceSectionId>('upload');
@@ -115,6 +117,7 @@ export default function App() {
       setTransactions([]);
       setDatasetName(undefined);
       setProcessed(false);
+      setChartMetricMode('absolute');
       setPriorYearOverlay(false);
       setSelectedPriorYear(null);
       setConfirmClearOpen(false);
@@ -383,6 +386,8 @@ export default function App() {
             datasetName={datasetName}
             viewMode={chartViewMode}
             onViewModeChange={setChartViewMode}
+            metricMode={chartMetricMode}
+            onMetricModeChange={setChartMetricMode}
             priorYearOverlay={priorYearOverlay}
             onPriorYearOverlayChange={setPriorYearOverlay}
             selectedPriorYear={selectedPriorYear}

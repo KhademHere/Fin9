@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Transaction } from '../contracts/data.js';
 import { ingestFilesDeterministically } from '../pipeline/ingest-business.js';
 import {
+  CHART_METRIC_OPTIONS,
   CHART_VIEW_OPTIONS,
   MonthlyRevenueChart,
   buildRevenueChartCsv,
@@ -513,5 +514,103 @@ describe('MonthlyRevenueChart & monthly revenue aggregation', () => {
     });
     expect(categoryOverlayCsv.filename).toBe('nimbus-fy25-category-2025-vs-2024.csv');
     expect(categoryOverlayCsv.csv).toContain('"Enterprise, ARR",15000.00,38.5,1,10000.00,1,5000.00,50.0');
+  });
+
+  it('toggles between absolute revenue and month-over-month percentage growth rates across monthly and YoY views', () => {
+    const txns: Transaction[] = [
+      makeTxn('m1', '2024-01-10', 1000000, 'in', 'Client A'),
+      makeTxn('m2', '2024-02-10', 1200000, 'in', 'Client A'),
+      makeTxn('m3', '2024-03-10', 900000, 'in', 'Client A'),
+      makeTxn('m4', '2025-01-10', 2000000, 'in', 'Client A'),
+      makeTxn('m5', '2025-02-10', 3000000, 'in', 'Client A'),
+      makeTxn('m6', '2025-03-10', 2400000, 'in', 'Client A'),
+    ];
+
+    expect(CHART_METRIC_OPTIONS.map((o) => o.id)).toEqual(['absolute', 'mom_growth']);
+
+    // Monthly MoM growth aggregation
+    const monthly = computeMonthlyRevenueTrends(txns.slice(3));
+    expect(monthly.hasMomGrowthData).toBe(true);
+    expect(monthly.points.map((p) => p.momDeltaPct)).toEqual([null, 50, -20]);
+    expect(monthly.avgMomGrowthPct).toBe(15);
+    expect(monthly.latestMomGrowthPct).toBe(-20);
+    expect(monthly.bestGrowthMonth?.monthKey).toBe('2025-02');
+    expect(monthly.worstGrowthMonth?.monthKey).toBe('2025-03');
+
+    // Rendered Monthly Trends in MoM growth mode
+    const monthlyMomHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: txns.slice(3),
+        metricMode: 'mom_growth',
+        initialHoveredMonthKey: '2025-02',
+      })
+    );
+    expect(monthlyMomHtml).toContain('data-metric-mode="mom_growth"');
+    expect(monthlyMomHtml).toContain('data-testid="metric-mode-toggle"');
+    expect(monthlyMomHtml).toContain('data-testid="metric-mode-absolute"');
+    expect(monthlyMomHtml).toContain('data-testid="metric-mode-mom-growth"');
+    expect(monthlyMomHtml).toContain('Month-over-month revenue growth (%)');
+    expect(monthlyMomHtml).toContain('data-testid="monthly-mom-avg"');
+    expect(monthlyMomHtml).toContain('+15.0%');
+    expect(monthlyMomHtml).toContain('-20.0%');
+    expect(monthlyMomHtml).toContain('Feb (+50.0%)');
+    expect(monthlyMomHtml).toContain('data-testid="monthly-mom-legend"');
+    expect(monthlyMomHtml).toContain('Positive MoM growth');
+    expect(monthlyMomHtml).toContain('Negative MoM growth');
+
+    // Year-over-Year MoM growth comparison
+    const yoy = computeYearOverYearComparison(txns);
+    expect(yoy.hasMomGrowthData).toBe(true);
+    expect(yoy.points.map((p) => p.currentMomDeltaPct)).toEqual([null, 50, -20]);
+    expect(yoy.points.map((p) => p.previousMomDeltaPct)).toEqual([null, 20, -25]);
+    expect(yoy.avgCurrentMomPct).toBe(15);
+    expect(yoy.avgPreviousMomPct).toBe(-2.5);
+
+    const yoyMomHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: txns,
+        viewMode: 'yoy',
+        metricMode: 'mom_growth',
+      })
+    );
+    expect(yoyMomHtml).toContain('data-view="yoy"');
+    expect(yoyMomHtml).toContain('data-metric-mode="mom_growth"');
+    expect(yoyMomHtml).toContain('Year-over-Year MoM growth rate (%)');
+    expect(yoyMomHtml).toContain('data-testid="yoy-current-mom-avg"');
+    expect(yoyMomHtml).toContain('data-testid="yoy-previous-mom-avg"');
+
+    // Single-month ledger gracefully falls back to explanatory MoM empty state
+    const singleMonthMomHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: [makeTxn('only-1', '2025-01-10', 1000000, 'in', 'Client A')],
+        metricMode: 'mom_growth',
+      })
+    );
+    expect(singleMonthMomHtml).toContain('data-testid="monthly-mom-empty"');
+    expect(singleMonthMomHtml).toContain('Switch to Absolute');
+
+    // CSV export in MoM growth mode
+    const monthlyMomCsv = buildRevenueChartCsv({
+      transactions: txns.slice(3),
+      viewMode: 'monthly',
+      metricMode: 'mom_growth',
+      datasetName: 'growth_q1.csv',
+    });
+    expect(monthlyMomCsv.filename).toBe('growth-q1-monthly-mom-growth.csv');
+    expect(monthlyMomCsv.metricMode).toBe('mom_growth');
+    expect(monthlyMomCsv.csv.split('\n')[0]).toBe(
+      'Month Key,Month,MoM Growth (%),Revenue,Inflow Count,Vs Monthly Avg (%),Annotation'
+    );
+    expect(monthlyMomCsv.csv).toContain('2025-02,February 2025,50.0,30000.00,1');
+    expect(monthlyMomCsv.csv).toContain('2025-03,March 2025,-20.0,24000.00,1');
+
+    const yoyMomCsv = buildRevenueChartCsv({
+      transactions: txns,
+      viewMode: 'yoy',
+      metricMode: 'mom_growth',
+      datasetName: 'growth_q1.csv',
+    });
+    expect(yoyMomCsv.filename).toBe('growth-q1-yoy-mom-growth-2025-vs-2024.csv');
+    expect(yoyMomCsv.csv).toContain('February,50.0,30000.00,20.0,12000.00,150.0');
   });
 });
