@@ -153,6 +153,25 @@ export interface MonthlyRevenueSummary {
   readonly totalInflowCount: number;
 }
 
+export interface HighestGrowthMonthInsight {
+  readonly basis: 'mom' | 'yoy';
+  readonly targetKey: string;
+  readonly monthLabel: string;
+  readonly shortLabel: string;
+  readonly growthPct: number;
+  readonly formattedGrowthPct: string;
+  readonly revenueMinor: number;
+  readonly formattedRevenue: string;
+  readonly baselineLabel: string;
+  readonly baselineRevenueMinor: number;
+  readonly formattedBaselineRevenue: string;
+  readonly deltaMinor: number;
+  readonly formattedDelta: string;
+  readonly direction: 'up' | 'flat' | 'down';
+  readonly basisLabel: string;
+  readonly narrative: string;
+}
+
 export interface YearOverYearPoint {
   readonly monthIndex: number; // 1..12
   readonly monthKey: string; // "01".."12"
@@ -728,6 +747,173 @@ export function computeMonthlyRevenueTrends(
     anomalies,
     highlightedPoints,
     totalInflowCount,
+  };
+}
+
+/**
+ * Identifies the month with the highest revenue growth percentage from the
+ * active monthly or year-over-year series, returning structured context
+ * (growth rate, dollar delta, prior baseline, and plain-language summary).
+ */
+export function computeHighestGrowthMonthInsight(
+  monthlySummary: MonthlyRevenueSummary,
+  yoySummary?: YearOverYearSummary,
+  options?: {
+    useYoYBasis?: boolean;
+    metricMode?: RevenueMetricMode;
+  }
+): HighestGrowthMonthInsight | null {
+  const useYoYBasis = Boolean(options?.useYoYBasis);
+  const metricMode = options?.metricMode ?? 'absolute';
+
+  const makeDirection = (pct: number): 'up' | 'flat' | 'down' =>
+    pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
+
+  // 1. Year-over-Year comparison (absolute mode) -> highest YoY monthly growth %
+  if (
+    useYoYBasis &&
+    metricMode !== 'mom_growth' &&
+    yoySummary &&
+    yoySummary.hasComparisonYear &&
+    yoySummary.currentYear &&
+    yoySummary.previousYear
+  ) {
+    let bestPt: YearOverYearPoint | null = null;
+    for (const pt of yoySummary.points) {
+      if (pt.yoyDeltaPct === null) continue;
+      if (bestPt === null || pt.yoyDeltaPct > (bestPt.yoyDeltaPct ?? -Infinity)) {
+        bestPt = pt;
+      }
+    }
+
+    if (bestPt && bestPt.yoyDeltaPct !== null) {
+      const monthName = FULL_MONTHS[bestPt.monthIndex - 1] ?? bestPt.label;
+      const monthLabel = `${monthName} ${yoySummary.currentYear}`;
+      const baselineLabel = `${monthName} ${yoySummary.previousYear}`;
+      const deltaMinor = bestPt.currentRevenueMinor - bestPt.previousRevenueMinor;
+      const formattedDelta = formatSignedMoneyMinor(deltaMinor);
+      const direction = makeDirection(bestPt.yoyDeltaPct);
+      const narrative =
+        direction === 'up'
+          ? `Revenue rose ${formattedDelta} year over year, from ${bestPt.formattedPrevious} in ${baselineLabel} to ${bestPt.formattedCurrent} in ${monthLabel}.`
+          : direction === 'flat'
+            ? `Revenue held steady at ${bestPt.formattedCurrent} compared with ${baselineLabel}.`
+            : `Smallest year-over-year decline at ${formattedDelta}, moving from ${bestPt.formattedPrevious} in ${baselineLabel} to ${bestPt.formattedCurrent} in ${monthLabel}.`;
+
+      return {
+        basis: 'yoy',
+        targetKey: bestPt.monthKey,
+        monthLabel,
+        shortLabel: bestPt.label,
+        growthPct: bestPt.yoyDeltaPct,
+        formattedGrowthPct: formatSignedPct(bestPt.yoyDeltaPct),
+        revenueMinor: bestPt.currentRevenueMinor,
+        formattedRevenue: bestPt.formattedCurrent,
+        baselineLabel,
+        baselineRevenueMinor: bestPt.previousRevenueMinor,
+        formattedBaselineRevenue: bestPt.formattedPrevious,
+        deltaMinor,
+        formattedDelta,
+        direction,
+        basisLabel: `${yoySummary.currentYear} vs ${yoySummary.previousYear} YoY`,
+        narrative,
+      };
+    }
+  }
+
+  // 2. Year-over-Year view in MoM growth mode -> highest MoM growth % in current year
+  if (useYoYBasis && metricMode === 'mom_growth' && yoySummary && yoySummary.currentYear) {
+    let bestIdx = -1;
+    for (let i = 0; i < yoySummary.points.length; i++) {
+      const pct = yoySummary.points[i]!.currentMomDeltaPct;
+      if (pct === null) continue;
+      if (
+        bestIdx === -1 ||
+        pct > (yoySummary.points[bestIdx]!.currentMomDeltaPct ?? -Infinity)
+      ) {
+        bestIdx = i;
+      }
+    }
+
+    if (bestIdx > 0) {
+      const bestPt = yoySummary.points[bestIdx]!;
+      const prevPt = yoySummary.points[bestIdx - 1]!;
+      if (bestPt.currentMomDeltaPct !== null) {
+        const monthName = FULL_MONTHS[bestPt.monthIndex - 1] ?? bestPt.label;
+        const prevMonthName = FULL_MONTHS[prevPt.monthIndex - 1] ?? prevPt.label;
+        const monthLabel = `${monthName} ${yoySummary.currentYear}`;
+        const baselineLabel = `${prevMonthName} ${yoySummary.currentYear}`;
+        const deltaMinor = bestPt.currentRevenueMinor - prevPt.currentRevenueMinor;
+        const formattedDelta = formatSignedMoneyMinor(deltaMinor);
+        const direction = makeDirection(bestPt.currentMomDeltaPct);
+        const narrative =
+          direction === 'up'
+            ? `Revenue rose ${formattedDelta} from ${prevPt.formattedCurrent} in ${baselineLabel} to ${bestPt.formattedCurrent} in ${monthLabel}.`
+            : direction === 'flat'
+              ? `Revenue held steady at ${bestPt.formattedCurrent} from ${baselineLabel} to ${monthLabel}.`
+              : `Smallest monthly decline at ${formattedDelta}, moving from ${prevPt.formattedCurrent} in ${baselineLabel} to ${bestPt.formattedCurrent} in ${monthLabel}.`;
+
+        return {
+          basis: 'mom',
+          targetKey: bestPt.monthKey,
+          monthLabel,
+          shortLabel: bestPt.label,
+          growthPct: bestPt.currentMomDeltaPct,
+          formattedGrowthPct: formatSignedPct(bestPt.currentMomDeltaPct),
+          revenueMinor: bestPt.currentRevenueMinor,
+          formattedRevenue: bestPt.formattedCurrent,
+          baselineLabel,
+          baselineRevenueMinor: prevPt.currentRevenueMinor,
+          formattedBaselineRevenue: prevPt.formattedCurrent,
+          deltaMinor,
+          formattedDelta,
+          direction,
+          basisLabel: `${yoySummary.currentYear} month-over-month`,
+          narrative,
+        };
+      }
+    }
+  }
+
+  // 3. Default chronological monthly series -> highest MoM growth % across the ledger
+  const bestMonth = monthlySummary.bestGrowthMonth;
+  if (!bestMonth || bestMonth.momDeltaPct === null) {
+    return null;
+  }
+
+  const bestIdx = monthlySummary.points.findIndex((pt) => pt.monthKey === bestMonth.monthKey);
+  const prevMonth = bestIdx > 0 ? monthlySummary.points[bestIdx - 1]! : null;
+  if (!prevMonth) {
+    return null;
+  }
+
+  const deltaMinor = bestMonth.revenueMinor - prevMonth.revenueMinor;
+  const formattedDelta = formatSignedMoneyMinor(deltaMinor);
+  const direction = makeDirection(bestMonth.momDeltaPct);
+  const narrative =
+    direction === 'up'
+      ? `Revenue rose ${formattedDelta} from ${prevMonth.formattedRevenue} in ${prevMonth.fullLabel} to ${bestMonth.formattedRevenue} in ${bestMonth.fullLabel}.`
+      : direction === 'flat'
+        ? `Revenue held steady at ${bestMonth.formattedRevenue} from ${prevMonth.fullLabel} to ${bestMonth.fullLabel}.`
+        : `Smallest monthly decline at ${formattedDelta}, moving from ${prevMonth.formattedRevenue} in ${prevMonth.fullLabel} to ${bestMonth.formattedRevenue} in ${bestMonth.fullLabel}.`;
+
+  return {
+    basis: 'mom',
+    targetKey: bestMonth.monthKey,
+    monthLabel: bestMonth.fullLabel,
+    shortLabel: bestMonth.label,
+    growthPct: bestMonth.momDeltaPct,
+    formattedGrowthPct: formatSignedPct(bestMonth.momDeltaPct),
+    revenueMinor: bestMonth.revenueMinor,
+    formattedRevenue: bestMonth.formattedRevenue,
+    baselineLabel: prevMonth.fullLabel,
+    baselineRevenueMinor: prevMonth.revenueMinor,
+    formattedBaselineRevenue: prevMonth.formattedRevenue,
+    deltaMinor,
+    formattedDelta,
+    direction,
+    basisLabel: 'Month-over-month',
+    narrative,
   };
 }
 
@@ -2584,6 +2770,51 @@ export function MonthlyRevenueChart({
 
   const hasTransactions = transactions.length > 0;
   const hasRevenueData = monthlySummary.points.length > 0;
+
+  const highestGrowthInsight = useMemo(
+    () =>
+      computeHighestGrowthMonthInsight(monthlySummary, yoySummary, {
+        useYoYBasis: showMonthlyYoYChart,
+        metricMode: effectiveMetricMode,
+      }),
+    [effectiveMetricMode, monthlySummary, showMonthlyYoYChart, yoySummary]
+  );
+
+  const canHighlightGrowthOnCurrentChart =
+    highestGrowthInsight !== null &&
+    ((activeView === 'monthly' && !showMonthlyYoYChart) || showMonthlyYoYChart);
+
+  const isTopGrowthHighlighted =
+    canHighlightGrowthOnCurrentChart && hoveredKey === highestGrowthInsight.targetKey;
+
+  const handleHighlightTopGrowthMonth = useCallback(() => {
+    if (!highestGrowthInsight) return;
+    if (canHighlightGrowthOnCurrentChart) {
+      setHoveredKey((cur) =>
+        cur === highestGrowthInsight.targetKey ? null : highestGrowthInsight.targetKey
+      );
+      return;
+    }
+    if (viewMode === undefined) {
+      setInternalViewMode('monthly');
+    }
+    onViewModeChange?.('monthly');
+    if (rawOverlayEnabled) {
+      if (priorYearOverlay === undefined) {
+        setInternalOverlay(false);
+      }
+      onPriorYearOverlayChange?.(false);
+    }
+    setHoveredKey(highestGrowthInsight.targetKey);
+  }, [
+    canHighlightGrowthOnCurrentChart,
+    highestGrowthInsight,
+    onPriorYearOverlayChange,
+    onViewModeChange,
+    priorYearOverlay,
+    rawOverlayEnabled,
+    viewMode,
+  ]);
 
   const [justExported, setJustExported] = useState(false);
   const exportResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -4787,6 +5018,167 @@ export function MonthlyRevenueChart({
           </div>
         )}
       </div>
+
+      {hasRevenueData ? (
+        highestGrowthInsight ? (
+          <aside
+            className={`fs-growth-insight-card is-${highestGrowthInsight.direction}`}
+            aria-label="Highest revenue growth month summary"
+            data-testid="highest-growth-month-card"
+            data-basis={highestGrowthInsight.basis}
+            data-month-key={highestGrowthInsight.targetKey}
+          >
+            <div className="fs-growth-insight-lead">
+              <span
+                className={`fs-growth-insight-icon is-${highestGrowthInsight.direction}`}
+                aria-hidden="true"
+              >
+                {highestGrowthInsight.direction === 'down' ? (
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="22 17 13.5 8.5 8.5 13.5 2 7" />
+                    <polyline points="16 17 22 17 22 11" />
+                  </svg>
+                ) : highestGrowthInsight.direction === 'flat' ? (
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                ) : (
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+                    <polyline points="16 7 22 7 22 13" />
+                  </svg>
+                )}
+              </span>
+
+              <div className="fs-growth-insight-copy">
+                <div className="fs-growth-insight-kicker">
+                  <span>Highest revenue growth month</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{highestGrowthInsight.basisLabel}</span>
+                </div>
+                <h3
+                  className="fs-growth-insight-title"
+                  data-testid="highest-growth-month-name"
+                >
+                  {highestGrowthInsight.monthLabel}
+                </h3>
+                <p
+                  className="fs-growth-insight-narrative"
+                  data-testid="highest-growth-month-narrative"
+                >
+                  {highestGrowthInsight.narrative}
+                </p>
+              </div>
+            </div>
+
+            <div className="fs-growth-insight-right">
+              <div className="fs-growth-insight-metrics">
+                <div className="fs-growth-insight-metric">
+                  <span
+                    className={`fs-growth-insight-pct is-${highestGrowthInsight.direction}`}
+                    data-testid="highest-growth-month-pct"
+                  >
+                    {highestGrowthInsight.formattedGrowthPct}
+                  </span>
+                  <span className="fs-growth-insight-metric-label">
+                    {highestGrowthInsight.basis === 'yoy' ? 'YoY growth' : 'MoM growth'}
+                  </span>
+                </div>
+
+                <span className="fs-growth-insight-divider" aria-hidden="true" />
+
+                <div className="fs-growth-insight-metric">
+                  <span
+                    className="fs-growth-insight-revenue"
+                    data-testid="highest-growth-month-revenue"
+                  >
+                    {highestGrowthInsight.formattedRevenue}
+                  </span>
+                  <span className="fs-growth-insight-metric-label">
+                    {highestGrowthInsight.shortLabel} revenue
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className={`fs-growth-insight-action ${isTopGrowthHighlighted ? 'is-active' : ''}`}
+                aria-pressed={canHighlightGrowthOnCurrentChart ? isTopGrowthHighlighted : undefined}
+                onClick={handleHighlightTopGrowthMonth}
+                data-testid="highest-growth-month-action"
+              >
+                {canHighlightGrowthOnCurrentChart
+                  ? isTopGrowthHighlighted
+                    ? 'Highlighted'
+                    : 'Highlight month'
+                  : 'Inspect in Monthly'}
+              </button>
+            </div>
+          </aside>
+        ) : (
+          <aside
+            className="fs-growth-insight-card is-empty"
+            aria-label="Highest revenue growth month summary"
+            data-testid="highest-growth-month-empty"
+          >
+            <div className="fs-growth-insight-lead">
+              <span className="fs-growth-insight-icon is-flat" aria-hidden="true">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+                  <polyline points="16 7 22 7 22 13" />
+                </svg>
+              </span>
+              <div className="fs-growth-insight-copy">
+                <div className="fs-growth-insight-kicker">
+                  <span>Highest revenue growth month</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Needs baseline</span>
+                </div>
+                <p className="fs-growth-insight-narrative">
+                  Upload at least two consecutive months with prior-month revenue to highlight your
+                  highest monthly growth percentage.
+                </p>
+              </div>
+            </div>
+          </aside>
+        )
+      ) : null}
     </section>
   );
 }

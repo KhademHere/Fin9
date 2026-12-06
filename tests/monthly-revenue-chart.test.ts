@@ -10,6 +10,7 @@ import {
   buildRevenueChartCsv,
   computeCategoryRevenueBreakdown,
   computeCategoryYoYOverlay,
+  computeHighestGrowthMonthInsight,
   computeMonthlyRevenueTrends,
   computeQuarterlyGrowthTrends,
   computeQuarterlyYoYOverlay,
@@ -612,5 +613,115 @@ describe('MonthlyRevenueChart & monthly revenue aggregation', () => {
     });
     expect(yoyMomCsv.filename).toBe('growth-q1-yoy-mom-growth-2025-vs-2024.csv');
     expect(yoyMomCsv.csv).toContain('February,50.0,30000.00,20.0,12000.00,150.0');
+  });
+
+  it('renders a summary annotation card identifying and highlighting the month with the highest revenue growth percentage', () => {
+    const txns: Transaction[] = [
+      makeTxn('y24-1', '2024-01-10', 1000000, 'in', 'Client A'),
+      makeTxn('y24-2', '2024-02-10', 1200000, 'in', 'Client A'),
+      makeTxn('y24-3', '2024-03-10', 1000000, 'in', 'Client A'),
+      makeTxn('y25-1', '2025-01-10', 2000000, 'in', 'Client A'),
+      makeTxn('y25-2', '2025-02-10', 3000000, 'in', 'Client A'),
+      makeTxn('y25-3', '2025-03-10', 3300000, 'in', 'Client A'),
+    ];
+
+    // 1. Chronological MoM insight (2025-02 jumped +50.0% from $20k to $30k vs 2025-03 +10.0%)
+    const monthly2025 = computeMonthlyRevenueTrends(txns.slice(3));
+    const momInsight = computeHighestGrowthMonthInsight(monthly2025);
+    expect(momInsight).not.toBeNull();
+    expect(momInsight?.basis).toBe('mom');
+    expect(momInsight?.targetKey).toBe('2025-02');
+    expect(momInsight?.monthLabel).toBe('February 2025');
+    expect(momInsight?.growthPct).toBe(50);
+    expect(momInsight?.formattedGrowthPct).toBe('+50.0%');
+    expect(momInsight?.formattedRevenue).toBe('$30,000');
+    expect(momInsight?.formattedDelta).toBe('+$10,000');
+    expect(momInsight?.direction).toBe('up');
+    expect(momInsight?.narrative).toContain('+$10,000');
+    expect(momInsight?.narrative).toContain('$20,000 in January 2025');
+    expect(momInsight?.narrative).toContain('$30,000 in February 2025');
+
+    // Rendered Monthly view shows summary annotation card and highlighted button state when active
+    const monthlyHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: txns.slice(3),
+        initialHoveredMonthKey: '2025-02',
+      })
+    );
+    expect(monthlyHtml).toContain('data-testid="highest-growth-month-card"');
+    expect(monthlyHtml).toContain('data-basis="mom"');
+    expect(monthlyHtml).toContain('data-month-key="2025-02"');
+    expect(monthlyHtml).toContain('Highest revenue growth month');
+    expect(monthlyHtml).toContain('February 2025');
+    expect(monthlyHtml).toContain('+50.0%');
+    expect(monthlyHtml).toContain('$30,000');
+    expect(monthlyHtml).toContain('data-testid="highest-growth-month-action"');
+    expect(monthlyHtml).toContain('Highlighted');
+
+    // 2. Year-over-Year view highlights highest YoY calendar month (March: $10k -> $33k = +230.0%)
+    const yoySummary = computeYearOverYearComparison(txns);
+    const yoyInsight = computeHighestGrowthMonthInsight(
+      computeMonthlyRevenueTrends(txns),
+      yoySummary,
+      { useYoYBasis: true, metricMode: 'absolute' }
+    );
+    expect(yoyInsight?.basis).toBe('yoy');
+    expect(yoyInsight?.targetKey).toBe('03');
+    expect(yoyInsight?.monthLabel).toBe('March 2025');
+    expect(yoyInsight?.growthPct).toBe(230);
+    expect(yoyInsight?.formattedGrowthPct).toBe('+230.0%');
+
+    const yoyHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: txns,
+        viewMode: 'yoy',
+      })
+    );
+    expect(yoyHtml).toContain('data-testid="highest-growth-month-card"');
+    expect(yoyHtml).toContain('data-basis="yoy"');
+    expect(yoyHtml).toContain('data-month-key="03"');
+    expect(yoyHtml).toContain('March 2025');
+    expect(yoyHtml).toContain('+230.0%');
+    expect(yoyHtml).toContain('YoY growth');
+    expect(yoyHtml).toContain('Highlight month');
+
+    // 3. Quarterly view keeps the monthly growth insight accessible with "Inspect in Monthly" CTA
+    const quarterlyHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: txns.slice(3),
+        viewMode: 'quarterly',
+      })
+    );
+    expect(quarterlyHtml).toContain('data-testid="highest-growth-month-card"');
+    expect(quarterlyHtml).toContain('Inspect in Monthly');
+
+    // 4. All-negative sequence labels accurately as smallest decline rather than "rose"
+    const decliningTxns = [
+      makeTxn('d1', '2025-01-10', 2000000, 'in', 'Client A'),
+      makeTxn('d2', '2025-02-10', 1800000, 'in', 'Client A'),
+      makeTxn('d3', '2025-03-10', 1200000, 'in', 'Client A'),
+    ];
+    const decliningInsight = computeHighestGrowthMonthInsight(
+      computeMonthlyRevenueTrends(decliningTxns)
+    );
+    expect(decliningInsight?.monthLabel).toBe('February 2025');
+    expect(decliningInsight?.formattedGrowthPct).toBe('-10.0%');
+    expect(decliningInsight?.direction).toBe('down');
+    expect(decliningInsight?.narrative).toContain('Smallest monthly decline');
+
+    // 5. Single-month ledger renders calm baseline-needed fallback card; empty ledger omits card
+    const singleMonthHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, {
+        transactions: [makeTxn('s1', '2025-01-10', 1000000, 'in', 'Client A')],
+      })
+    );
+    expect(singleMonthHtml).toContain('data-testid="highest-growth-month-empty"');
+    expect(singleMonthHtml).toContain('Needs baseline');
+
+    const emptyHtml = renderToStaticMarkup(
+      createElement(MonthlyRevenueChart, { transactions: [] })
+    );
+    expect(emptyHtml).not.toContain('data-testid="highest-growth-month-card"');
+    expect(emptyHtml).not.toContain('data-testid="highest-growth-month-empty"');
   });
 });
