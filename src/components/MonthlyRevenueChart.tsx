@@ -2583,7 +2583,7 @@ export function buildRevenueChartCsv({
 
 function triggerBrowserCsvDownload(filename: string, csvContent: string): void {
   if (typeof document === 'undefined' || typeof URL === 'undefined') return;
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
@@ -2592,7 +2592,9 @@ function triggerBrowserCsvDownload(filename: string, csvContent: string): void {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(objectUrl);
+  setTimeout(() => {
+    URL.revokeObjectURL(objectUrl);
+  }, 1000);
 }
 
 /**
@@ -3455,6 +3457,11 @@ export function MonthlyRevenueChart({
               className="fs-chart-export-btn"
               onClick={handleExportCsv}
               disabled={!hasRevenueData}
+              title={
+                hasRevenueData
+                  ? `Download ${chartHeading} as a CSV file`
+                  : 'Upload ledger data to export CSV'
+              }
               aria-label={`Export ${chartHeading} as CSV`}
               data-testid="monthly-revenue-export-csv"
             >

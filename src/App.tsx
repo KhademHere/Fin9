@@ -10,6 +10,7 @@ import { Button } from './components/Button';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import {
   MonthlyRevenueChart,
+  type RevenueChartCsvExport,
   type RevenueChartViewMode,
   type RevenueMetricMode,
 } from './components/MonthlyRevenueChart';
@@ -132,6 +133,18 @@ export default function App() {
   const handleClearFromUpload = useCallback(() => {
     clearLedgerState(false);
   }, [clearLedgerState]);
+
+  const handleChartExportCsv = useCallback(
+    (exported: RevenueChartCsvExport) => {
+      pushToast(
+        `Exported ${exported.filename} (${exported.rowCount.toLocaleString('en-US')} ${
+          exported.rowCount === 1 ? 'row' : 'rows'
+        }).`,
+        'success'
+      );
+    },
+    [pushToast]
+  );
 
   const kpiSummary = useMemo(() => {
     if (transactions.length === 0) return null;
@@ -392,6 +405,7 @@ export default function App() {
             onPriorYearOverlayChange={setPriorYearOverlay}
             selectedPriorYear={selectedPriorYear}
             onSelectedPriorYearChange={setSelectedPriorYear}
+            onExportCsv={handleChartExportCsv}
           />
         </section>
 
